@@ -22,10 +22,11 @@ void main()
         FragColor = vec4(textureColor.rgb, 0);
     }
     else{
-        float ambientStrenght = 0.1;
+        // erosebb feny, hogy jobban latszodjanak a szinek
+        float ambientStrenght = 0.4;
         vec3 ambientLight = ambientStrenght * uLightColor;
 
-        float diffuseStrength = 0.2;
+        float diffuseStrength = 0.6;
         vec3 norm = normalize(outNormal);
         vec3 lightDirection = normalize(uLightPosition - outFragPosition);
         float diff = max(dot(norm, lightDirection), 0);

@@ -225,11 +225,6 @@ namespace GrafikaProjekt
             return result;
         }
 
-        public static unsafe GlObject CreateTeapot(GL Gl)
-        {
-            return ObjectResourceReader.CreateObjectFromResource(Gl, "teapot.obj");
-        }
-
         internal static unsafe GlObject CreateGlObjectFromDescriptions(GL Gl, float[] vertexArray, float[] colorArray, uint[] indexArray, ImageResult textureImage = null)
         {
             uint vao = Gl.GenVertexArray();
@@ -285,8 +280,9 @@ namespace GrafikaProjekt
 
                 Gl.TexParameterI(TextureTarget.Texture2D, TextureParameterName.TextureWrapS, (int)TextureWrapMode.Repeat);
                 Gl.TexParameterI(TextureTarget.Texture2D, TextureParameterName.TextureWrapT, (int)TextureWrapMode.Repeat);
-                Gl.TexParameterI(TextureTarget.Texture2D, TextureParameterName.TextureMinFilter, (int)TextureMinFilter.Nearest);
-                Gl.TexParameterI(TextureTarget.Texture2D, TextureParameterName.TextureMagFilter, (int)TextureMagFilter.Nearest);
+                // Linear: a kozeli kepek simabbak, nem pixelesek
+                Gl.TexParameterI(TextureTarget.Texture2D, TextureParameterName.TextureMinFilter, (int)TextureMinFilter.Linear);
+                Gl.TexParameterI(TextureTarget.Texture2D, TextureParameterName.TextureMagFilter, (int)TextureMagFilter.Linear);
                 // unbinde texture
                 Gl.BindTexture(TextureTarget.Texture2D, 0);
             }

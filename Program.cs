@@ -17,6 +17,9 @@ namespace GrafikaProjekt
 
         private static GlObject skybox;
 
+        // a jatekos auto: futar kisbusz
+        private static GlObject deliveryCar;
+
         private static IWindow glWindow;
 
         private static GL Gl;
@@ -121,6 +124,10 @@ namespace GrafikaProjekt
 
             skybox = GlObject.CreateSkyBox(Gl);
 
+            // a futar kisbusz betoltese obj fajlbol, narancssarga szinnel
+            float[] deliveryCarColor = [1.0f, 0.5f, 0.1f, 1.0f];
+            deliveryCar = ObjectResourceReader.CreateObjectFromResource(Gl, "delivery.obj", deliveryCarColor);
+
             Gl.ClearColor(System.Drawing.Color.White);
 
             Gl.Enable(EnableCap.DepthTest);
@@ -197,6 +204,11 @@ namespace GrafikaProjekt
             SetUniform1(Shininess, ShinenessVariableName);
             SetLightPosition(new Vector3(0, 0, 100));
             SetViewPosition(new Vector3(cameraDescriptor.Position.X, cameraDescriptor.Position.Y, cameraDescriptor.Position.Z));
+
+            // a kisbusz egyelore kozepen all
+            var deliveryCarModelMatrix = Matrix4X4<float>.Identity;
+            SetModelMatrix(deliveryCarModelMatrix);
+            deliveryCar.Draw();
 
             // draw skybox
             DrawSkybox();
@@ -343,6 +355,7 @@ namespace GrafikaProjekt
         private static void GlWindow_Closing()
         {
             skybox.Dispose();
+            deliveryCar.Dispose();
         }
     }
 }

@@ -1,21 +1,21 @@
 ﻿using Silk.NET.Maths;
 using Silk.NET.OpenGL;
-using System;
-using System.Collections.Generic;
 using System.Globalization;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace GrafikaProjekt
 {
     internal class ObjectResourceReader
     {
-        public static GlObject CreateObjectFromResource(GL Gl, string resourceName)
+        // obj fajl beolvasasa a Resources mappabol
+        // color: milyen szinu legyen az objektum
+        public static GlObject CreateObjectFromResource(GL Gl, string resourceName, float[] color)
         {
             List<float[]> objVertices = new List<float[]>();
-            List<int[]> objFaces = new List<int[]>();
+            List<float[]> objNormals = new List<float[]>();
 
+            // minden haromszognel a 3 csucs indexe es a 3 normalis indexe
+            List<int[]> objFaces = new List<int[]>();
+            List<int[]> objFaceNormals = new List<int[]>();
 
             string fullResourceName = "GrafikaProjekt.Resources." + resourceName;
             using (var objStream = typeof(ObjectResourceReader).Assembly.GetManifestResourceStream(fullResourceName))
@@ -25,11 +25,13 @@ namespace GrafikaProjekt
                 {
                     var line = objReader.ReadLine();
 
-                    if (string.IsNullOrWhiteSpace(line))
+                    if (string.IsNullOrWhiteSpace(line) || line.Trim().StartsWith("#"))
                         continue;
 
-                    var lineClassifier = line.Substring(0, line.IndexOf(' '));
-                    var lineData = line.Substring(line.IndexOf(" ")).Trim().Split(' ');
+                    // tobb szokoz is lehet a reszek kozott
+                    var parts = line.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                    var lineClassifier = parts[0];
+                    var lineData = parts.Skip(1).ToArray();
 
                     switch (lineClassifier)
                     {
@@ -39,66 +41,86 @@ namespace GrafikaProjekt
                                 vertex[i] = float.Parse(lineData[i], CultureInfo.InvariantCulture);
                             objVertices.Add(vertex);
                             break;
-                        case "f":
-                            int[] face = new int[3];
-                            for (int i = 0; i < face.Length; ++i)
-                                face[i] = int.Parse(lineData[i], CultureInfo.InvariantCulture);
-                            objFaces.Add(face);
+                        case "vn":
+                            float[] normal = new float[3];
+                            for (int i = 0; i < normal.Length; ++i)
+                                normal[i] = float.Parse(lineData[i], CultureInfo.InvariantCulture);
+                            objNormals.Add(normal);
                             break;
-                        default:
-                            throw new Exception("Unhandled obj structure.");
+                        case "f":
+                            // egy csucs lehet: v, v/vt, v//vn vagy v/vt/vn
+                            int[] vertexIndices = new int[lineData.Length];
+                            int[] normalIndices = new int[lineData.Length];
+                            for (int i = 0; i < lineData.Length; ++i)
+                            {
+                                var indices = lineData[i].Split('/');
+                                vertexIndices[i] = int.Parse(indices[0]);
+
+                                // 0 jelenti, hogy nincs normalis megadva
+                                if (indices.Length >= 3 && indices[2] != "")
+                                    normalIndices[i] = int.Parse(indices[2]);
+                                else
+                                    normalIndices[i] = 0;
+                            }
+
+                            // ha negyszog vagy sokszog, haromszogekre bontjuk (0,1,2 / 0,2,3 / ...)
+                            for (int i = 2; i < lineData.Length; ++i)
+                            {
+                                objFaces.Add(new int[] { vertexIndices[0], vertexIndices[i - 1], vertexIndices[i] });
+                                objFaceNormals.Add(new int[] { normalIndices[0], normalIndices[i - 1], normalIndices[i] });
+                            }
+                            break;
+                        // a tobbi sort (vt, g, usemtl, mtllib) most kihagyjuk
                     }
                 }
             }
 
-            List<ObjVertexTransformationData> vertexTransformations = new List<ObjVertexTransformationData>();
-            foreach (var objVertex in objVertices)
-            {
-                vertexTransformations.Add(new ObjVertexTransformationData(
-                    new Vector3D<float>(objVertex[0], objVertex[1], objVertex[2]),
-                    Vector3D<float>.Zero,
-                    0
-                    ));
-            }
-
-            foreach (var objFace in objFaces)
-            {
-                var a = vertexTransformations[objFace[0] - 1];
-                var b = vertexTransformations[objFace[1] - 1];
-                var c = vertexTransformations[objFace[2] - 1];
-
-                var normal = Vector3D.Normalize(Vector3D.Cross(b.Coordinates - a.Coordinates, c.Coordinates - a.Coordinates));
-
-                a.UpdateNormalWithContributionFromAFace(normal);
-                b.UpdateNormalWithContributionFromAFace(normal);
-                c.UpdateNormalWithContributionFromAFace(normal);
-            }
-
+            // OpenGL tombok: csucsonkent x, y, z, nx, ny, nz
             List<float> glVertices = new List<float>();
             List<float> glColors = new List<float>();
-            foreach (var vertexTransformation in vertexTransformations)
+            List<uint> glIndices = new List<uint>();
+
+            for (int f = 0; f < objFaces.Count; ++f)
             {
-                glVertices.Add(vertexTransformation.Coordinates.X);
-                glVertices.Add(vertexTransformation.Coordinates.Y);
-                glVertices.Add(vertexTransformation.Coordinates.Z);
+                var objFace = objFaces[f];
+                var objFaceNormal = objFaceNormals[f];
 
-                glVertices.Add(vertexTransformation.Normal.X);
-                glVertices.Add(vertexTransformation.Normal.Y);
-                glVertices.Add(vertexTransformation.Normal.Z);
+                // lapnormalis keresztszorzattal, erre csak akkor van szukseg, ha a fajlban nincs normalis
+                var aObjVertex = objVertices[objFace[0] - 1];
+                var a = new Vector3D<float>(aObjVertex[0], aObjVertex[1], aObjVertex[2]);
+                var bObjVertex = objVertices[objFace[1] - 1];
+                var b = new Vector3D<float>(bObjVertex[0], bObjVertex[1], bObjVertex[2]);
+                var cObjVertex = objVertices[objFace[2] - 1];
+                var c = new Vector3D<float>(cObjVertex[0], cObjVertex[1], cObjVertex[2]);
+                var faceNormal = Vector3D.Normalize(Vector3D.Cross(b - a, c - a));
 
-                glColors.AddRange([1.0f, 0.0f, 0.0f, 1.0f]);
+                // a haromszog 3 csucsa
+                for (int i = 0; i < 3; ++i)
+                {
+                    var objVertex = objVertices[objFace[i] - 1];
+                    glVertices.AddRange(objVertex);
+
+                    if (objFaceNormal[i] > 0)
+                    {
+                        // a fajlban megadott normalis
+                        glVertices.AddRange(objNormals[objFaceNormal[i] - 1]);
+                    }
+                    else
+                    {
+                        // nincs megadva, a szamolt lapnormalis
+                        glVertices.Add(faceNormal.X);
+                        glVertices.Add(faceNormal.Y);
+                        glVertices.Add(faceNormal.Z);
+                    }
+
+                    glColors.AddRange(color);
+
+                    // minden haromszognek sajat 3 csucsa van, ezert az index csak a sorszam
+                    glIndices.Add((uint)glIndices.Count);
+                }
             }
 
-
-            List<uint> glIndexArray = new List<uint>();
-            foreach (var objFace in objFaces)
-            {
-                glIndexArray.Add((uint)(objFace[0] - 1));
-                glIndexArray.Add((uint)(objFace[1] - 1));
-                glIndexArray.Add((uint)(objFace[2] - 1));
-            }
-
-            return GlObject.CreateGlObjectFromDescriptions(Gl, glVertices.ToArray(), glColors.ToArray(), glIndexArray.ToArray());
+            return GlObject.CreateGlObjectFromDescriptions(Gl, glVertices.ToArray(), glColors.ToArray(), glIndices.ToArray());
         }
     }
 }
