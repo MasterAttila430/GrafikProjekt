@@ -13,11 +13,7 @@ namespace GrafikaProjekt
 {
     internal class Program
     {
-        private static CubeArrangementModel cubeArrangementModel;
-
         private static CameraDescriptor cameraDescriptor;
-
-        private static GlObject teapot;
 
         private static GlObject skybox;
 
@@ -105,16 +101,11 @@ namespace GrafikaProjekt
                 case Key.D:
                     cameraDescriptor.DecreaseZXAngle();
                     break;
-                case Key.Space:
-                    cubeArrangementModel.AnimationEnabled = !cubeArrangementModel.AnimationEnabled;
-                    break;
             }
         }
 
         private static void GlWindow_Load()
         {
-            cubeArrangementModel = new CubeArrangementModel();
-
             cameraDescriptor = new CameraDescriptor();
 
             Gl = glWindow.CreateOpenGL();
@@ -127,8 +118,6 @@ namespace GrafikaProjekt
             }
 
             controller = new ImGuiController(Gl, glWindow, inputContext);
-
-            teapot = GlObject.CreateTeapot(Gl);
 
             skybox = GlObject.CreateSkyBox(Gl);
 
@@ -193,8 +182,6 @@ namespace GrafikaProjekt
 
         private static void GlWindow_Update(double deltaTime)
         {
-            cubeArrangementModel.AdvanceTime(deltaTime);
-
             controller.Update((float)deltaTime);
         }
 
@@ -210,20 +197,6 @@ namespace GrafikaProjekt
             SetUniform1(Shininess, ShinenessVariableName);
             SetLightPosition(new Vector3(0, 0, 100));
             SetViewPosition(new Vector3(cameraDescriptor.Position.X, cameraDescriptor.Position.Y, cameraDescriptor.Position.Z));
-
-            var centerCubeModelMatrix = Matrix4X4.CreateScale<float>((float)cubeArrangementModel.CenterCubeScale);
-            SetModelMatrix(centerCubeModelMatrix);
-            teapot.Draw();
-
-            Matrix4X4<float> diamondScale = Matrix4X4.CreateScale(0.25f);
-            Matrix4X4<float> rotx = Matrix4X4.CreateRotationX((float)Math.PI / 4f);
-            Matrix4X4<float> rotz = Matrix4X4.CreateRotationZ((float)Math.PI / 4f);
-            Matrix4X4<float> roty = Matrix4X4.CreateRotationY((float)cubeArrangementModel.DiamondCubeLocalAngle);
-            Matrix4X4<float> trans = Matrix4X4.CreateTranslation(4f, 4f, 0f);
-            Matrix4X4<float> rotGlobalY = Matrix4X4.CreateRotationY((float)cubeArrangementModel.DiamondCubeGlobalYAngle);
-            Matrix4X4<float> dimondCubeModelMatrix = diamondScale * rotx * rotz * roty * trans * rotGlobalY;
-            SetModelMatrix(dimondCubeModelMatrix);
-            teapot.Draw();
 
             // draw skybox
             DrawSkybox();
@@ -369,7 +342,7 @@ namespace GrafikaProjekt
 
         private static void GlWindow_Closing()
         {
-            teapot.Dispose();
+            skybox.Dispose();
         }
     }
 }

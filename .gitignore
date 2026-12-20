@@ -424,3 +424,6 @@ FodyWeavers.xsd
 
 # Official VS Code C# Dev Kit Extension exclusion
 #*.lscache
+
+# a modellek (.obj) kellenek a projekthez, ezeket ne hagyja ki
+!*.obj
