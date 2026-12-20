@@ -21,7 +21,8 @@ namespace GrafikaProjekt
 
         private bool disposedValue;
 
-        public static unsafe GlObject CreateCube(GL Gl)
+        // kocka egy szinnel, ebbol keszul az ut es a csikok is
+        public static unsafe GlObject CreateCube(GL Gl, float[] color)
         {
             float[] vertexArray = new float[] {
                 // top face
@@ -61,37 +62,11 @@ namespace GrafikaProjekt
                 0.5f, -0.5f, 0.5f,1f, 0f, 0f
             };
 
-            float[] colorArray = new float[] {
-                1.0f, 0.0f, 0.0f, 1.0f,
-                1.0f, 0.0f, 0.0f, 1.0f,
-                1.0f, 0.0f, 0.0f, 1.0f,
-                1.0f, 0.0f, 0.0f, 1.0f,
-
-                0.0f, 1.0f, 0.0f, 1.0f,
-                0.0f, 1.0f, 0.0f, 1.0f,
-                0.0f, 1.0f, 0.0f, 1.0f,
-                0.0f, 1.0f, 0.0f, 1.0f,
-
-                0.0f, 0.0f, 1.0f, 1.0f,
-                0.0f, 0.0f, 1.0f, 1.0f,
-                0.0f, 0.0f, 1.0f, 1.0f,
-                0.0f, 0.0f, 1.0f, 1.0f,
-
-                1.0f, 0.0f, 1.0f, 1.0f,
-                1.0f, 0.0f, 1.0f, 1.0f,
-                1.0f, 0.0f, 1.0f, 1.0f,
-                1.0f, 0.0f, 1.0f, 1.0f,
-
-                0.0f, 1.0f, 1.0f, 1.0f,
-                0.0f, 1.0f, 1.0f, 1.0f,
-                0.0f, 1.0f, 1.0f, 1.0f,
-                0.0f, 1.0f, 1.0f, 1.0f,
-
-                1.0f, 1.0f, 0.0f, 1.0f,
-                1.0f, 1.0f, 0.0f, 1.0f,
-                1.0f, 1.0f, 0.0f, 1.0f,
-                1.0f, 1.0f, 0.0f, 1.0f,
-            };
+            // mind a 24 csucs ugyanazt a szint kapja
+            List<float> colorList = new List<float>();
+            for (int i = 0; i < 24; i++)
+                colorList.AddRange(color);
+            float[] colorArray = colorList.ToArray();
 
             uint[] indexArray = new uint[] {
                 0, 1, 2,

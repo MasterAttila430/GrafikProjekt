@@ -20,6 +20,16 @@ namespace GrafikaProjekt
         // a jatekos auto: futar kisbusz
         private static GlObject deliveryCar;
 
+        // az ut es a savokat elvalaszto csik, mindketto egy-egy kocka
+        private static GlObject road;
+
+        private static GlObject laneLine;
+
+        // egy sav szelessege es az ut hossza
+        private const float LaneWidth = 3f;
+
+        private const float RoadLength = 80f;
+
         private static IWindow glWindow;
 
         private static GL Gl;
@@ -128,6 +138,13 @@ namespace GrafikaProjekt
             float[] deliveryCarColor = [1.0f, 0.5f, 0.1f, 1.0f];
             deliveryCar = ObjectResourceReader.CreateObjectFromResource(Gl, "delivery.obj", deliveryCarColor);
 
+            // az ut szurke, a csikok feherek
+            float[] roadColor = [0.3f, 0.3f, 0.3f, 1.0f];
+            road = GlObject.CreateCube(Gl, roadColor);
+
+            float[] laneLineColor = [1.0f, 1.0f, 1.0f, 1.0f];
+            laneLine = GlObject.CreateCube(Gl, laneLineColor);
+
             Gl.ClearColor(System.Drawing.Color.White);
 
             Gl.Enable(EnableCap.DepthTest);
@@ -202,8 +219,12 @@ namespace GrafikaProjekt
 
             SetLightColor(new Vector3(1, 1, 1) * LightIntensity);
             SetUniform1(Shininess, ShinenessVariableName);
-            SetLightPosition(new Vector3(0, 0, 100));
+            // a feny felulrol es hatulrol jon, igy az ut teteje is vilagos
+            SetLightPosition(new Vector3(0, 100, 100));
             SetViewPosition(new Vector3(cameraDescriptor.Position.X, cameraDescriptor.Position.Y, cameraDescriptor.Position.Z));
+
+            // az ut a 3 savval
+            DrawRoad();
 
             // a kisbusz egyelore kozepen all
             var deliveryCarModelMatrix = Matrix4X4<float>.Identity;
@@ -223,6 +244,31 @@ namespace GrafikaProjekt
 
             // Make sure ImGui renders too!
             controller.Render();
+        }
+
+        private static unsafe void DrawRoad()
+        {
+            // az ut: a kockat 3 sav szelesre, laposra es hosszura nyujtjuk
+            // a teteje y = 0-nal van, ott allnak az autok
+            var roadScale = Matrix4X4.CreateScale(3 * LaneWidth, 0.1f, RoadLength);
+            // nagy resze elottunk van (-z fele), egy kicsi a kamera mogott
+            var roadTranslation = Matrix4X4.CreateTranslation(0f, -0.05f, -RoadLength / 2 + 10f);
+            SetModelMatrix(roadScale * roadTranslation);
+            road.Draw();
+
+            // szaggatott csikok a savok kozott: 2 egyseg csik, utana 4 egyseg hely
+            for (float z = 10f; z > -RoadLength + 10f; z -= 6f)
+            {
+                // bal csik: a bal es a kozepso sav kozott
+                var leftLine = Matrix4X4.CreateScale(0.15f, 0.02f, 2f) * Matrix4X4.CreateTranslation(-LaneWidth / 2, 0.01f, z);
+                SetModelMatrix(leftLine);
+                laneLine.Draw();
+
+                // jobb csik: a kozepso es a jobb sav kozott
+                var rightLine = Matrix4X4.CreateScale(0.15f, 0.02f, 2f) * Matrix4X4.CreateTranslation(LaneWidth / 2, 0.01f, z);
+                SetModelMatrix(rightLine);
+                laneLine.Draw();
+            }
         }
 
         private static unsafe void DrawSkybox()
@@ -356,6 +402,8 @@ namespace GrafikaProjekt
         {
             skybox.Dispose();
             deliveryCar.Dispose();
+            road.Dispose();
+            laneLine.Dispose();
         }
     }
 }

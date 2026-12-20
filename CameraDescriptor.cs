@@ -7,11 +7,13 @@ namespace GrafikaProjekt
 {
     internal class CameraDescriptor
     {
-        public double DistanceToOrigin { get; private set; } = 5;
+        // messzebbrol indul, hogy latszodjon az ut
+        public double DistanceToOrigin { get; private set; } = 12;
 
         public double AngleToZYPlane { get; private set; } = 0;
 
-        public double AngleToZXPlane { get; private set; } = 0;
+        // 15 fokkal felulrol nez le
+        public double AngleToZXPlane { get; private set; } = Math.PI / 180 * 15;
 
         const double DistanceScaleFactor = 1.1;
 
