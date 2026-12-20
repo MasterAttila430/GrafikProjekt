@@ -1,0 +1,375 @@
+﻿using ImGuiNET;
+using Silk.NET.Core.Native;
+using Silk.NET.Input;
+using Silk.NET.Maths;
+using Silk.NET.OpenGL;
+using Silk.NET.OpenGL.Extensions.ImGui;
+using Silk.NET.Vulkan;
+using Silk.NET.Windowing;
+using System.Numerics;
+using System.Reflection;
+
+namespace GrafikaProjekt
+{
+    internal class Program
+    {
+        private static CubeArrangementModel cubeArrangementModel;
+
+        private static CameraDescriptor cameraDescriptor;
+
+        private static GlObject teapot;
+
+        private static GlObject skybox;
+
+        private static IWindow glWindow;
+
+        private static GL Gl;
+
+        private static IInputContext inputContext;
+
+        private static ImGuiController controller = null;
+
+        private const string ModelMatrixVariableName = "uModel";
+        private const string NormalMatrixVariableName = "uNormal";
+        private const string ViewMatrixVariableName = "uView";
+        private const string ProjectionMatrixVariableName = "uProjection";
+
+        private const string LightColorVariableName = "uLightColor";
+        private const string LightPositionVariableName = "uLightPosition";
+        private const string ViewPosVariableName = "uViewPos";
+
+        private const string TextureVariableName = "uTexture";
+
+        private static float LightIntensity = 1;
+
+        private const string ShinenessVariableName = "uShininess";
+
+        private static float Shininess = 50;
+
+        private static uint program;
+
+        static void Main(string[] args)
+        {
+            WindowOptions options = WindowOptions.Default;
+            options.Title = "Grafika projekt";
+            options.Size = new Silk.NET.Maths.Vector2D<int>(800, 800);
+
+            glWindow = Window.Create(options);
+
+            glWindow.Load += GlWindow_Load;
+            glWindow.Update += GlWindow_Update;
+            glWindow.Render += GlWindow_Render;
+            glWindow.Closing += GlWindow_Closing;
+
+            glWindow.Run();
+        }
+
+        /// <summary>
+        /// Reads an embedded resource as string.
+        /// </summary>
+        /// <param name="resourceName"></param>
+        /// <returns></returns>
+        /// <exception cref="NotImplementedException"></exception>
+        private static string GetEmbeddedResourceString(string resourceName)
+        {
+            var resourceFullName = Assembly.GetExecutingAssembly().GetName().Name + "." + resourceName;
+
+            using (var resStream = Assembly.GetExecutingAssembly().GetManifestResourceStream(resourceFullName))
+            using (StreamReader srResStream = new StreamReader(resStream))
+            {
+                var text = srResStream.ReadToEnd();
+                return text;
+            }
+        }
+
+        private static void Kp_KeyDown(IKeyboard keyboard, Key key, int arg3)
+        {
+            switch (key)
+            {
+                case Key.Left:
+                    cameraDescriptor.DecreaseZYAngle();
+                    break;
+                    ;
+                case Key.Right:
+                    cameraDescriptor.IncreaseZYAngle();
+                    break;
+                case Key.Down:
+                    cameraDescriptor.IncreaseDistance();
+                    break;
+                case Key.Up:
+                    cameraDescriptor.DecreaseDistance();
+                    break;
+                case Key.U:
+                    cameraDescriptor.IncreaseZXAngle();
+                    break;
+                case Key.D:
+                    cameraDescriptor.DecreaseZXAngle();
+                    break;
+                case Key.Space:
+                    cubeArrangementModel.AnimationEnabled = !cubeArrangementModel.AnimationEnabled;
+                    break;
+            }
+        }
+
+        private static void GlWindow_Load()
+        {
+            cubeArrangementModel = new CubeArrangementModel();
+
+            cameraDescriptor = new CameraDescriptor();
+
+            Gl = glWindow.CreateOpenGL();
+
+            inputContext = glWindow.CreateInput();
+
+            foreach (var kp in inputContext.Keyboards)
+            {
+                kp.KeyDown += Kp_KeyDown;
+            }
+
+            controller = new ImGuiController(Gl, glWindow, inputContext);
+
+            teapot = GlObject.CreateTeapot(Gl);
+
+            skybox = GlObject.CreateSkyBox(Gl);
+
+            Gl.ClearColor(System.Drawing.Color.White);
+
+            Gl.Enable(EnableCap.DepthTest);
+            Gl.DepthFunc(DepthFunction.Lequal);
+
+            SetUpGlProgramAndShaders();
+
+            Gl.UseProgram(program);
+
+            // Handle resizes
+            glWindow.FramebufferResize += s =>
+            {
+                // Adjust the viewport to the new window size
+                Gl.Viewport(s);
+            };
+        }
+
+        private static void SetUpGlProgramAndShaders()
+        {
+            uint vshader = Gl.CreateShader(ShaderType.VertexShader);
+            uint fshader = Gl.CreateShader(ShaderType.FragmentShader);
+
+            Gl.Enable(EnableCap.CullFace);
+            Gl.CullFace(TriangleFace.Back);
+
+            var vertexShaderSource = GetEmbeddedResourceString("Shaders.VertexShader.vert");
+            Gl.ShaderSource(vshader, vertexShaderSource);
+            Gl.CompileShader(vshader);
+            Gl.GetShader(vshader, ShaderParameterName.CompileStatus, out int vStatus);
+            if (vStatus != (int)GLEnum.True)
+                throw new Exception("Vertex shader failed to compile: " + Gl.GetShaderInfoLog(vshader));
+
+            var fragmentShaderSource = GetEmbeddedResourceString("Shaders.FragmentShader.frag");
+            Gl.ShaderSource(fshader, fragmentShaderSource);
+            Gl.CompileShader(fshader);
+            Gl.GetShader(fshader, ShaderParameterName.CompileStatus, out int fStatus);
+            if (fStatus != (int)GLEnum.True)
+                throw new Exception("Fragment shader failed to compile: " + Gl.GetShaderInfoLog(fshader));
+
+            program = Gl.CreateProgram();
+            Gl.AttachShader(program, vshader);
+            Gl.AttachShader(program, fshader);
+            Gl.LinkProgram(program);
+
+            Gl.DetachShader(program, vshader);
+            Gl.DetachShader(program, fshader);
+            Gl.DeleteShader(vshader);
+            Gl.DeleteShader(fshader);
+            if ((ErrorCode)Gl.GetError() != ErrorCode.NoError)
+            {
+            }
+
+            Gl.GetProgram(program, GLEnum.LinkStatus, out var status);
+            if (status == 0)
+            {
+                Console.WriteLine($"Error linking shader {Gl.GetProgramInfoLog(program)}");
+            }
+        }
+
+        private static void GlWindow_Update(double deltaTime)
+        {
+            cubeArrangementModel.AdvanceTime(deltaTime);
+
+            controller.Update((float)deltaTime);
+        }
+
+        private static unsafe void GlWindow_Render(double deltaTime)
+        {
+            Gl.Clear(ClearBufferMask.ColorBufferBit);
+            Gl.Clear(ClearBufferMask.DepthBufferBit);
+
+            SetViewMatrix();
+            SetProjectionMatrix();
+
+            SetLightColor(new Vector3(1, 1, 1) * LightIntensity);
+            SetUniform1(Shininess, ShinenessVariableName);
+            SetLightPosition(new Vector3(0, 0, 100));
+            SetViewPosition(new Vector3(cameraDescriptor.Position.X, cameraDescriptor.Position.Y, cameraDescriptor.Position.Z));
+
+            var centerCubeModelMatrix = Matrix4X4.CreateScale<float>((float)cubeArrangementModel.CenterCubeScale);
+            SetModelMatrix(centerCubeModelMatrix);
+            teapot.Draw();
+
+            Matrix4X4<float> diamondScale = Matrix4X4.CreateScale(0.25f);
+            Matrix4X4<float> rotx = Matrix4X4.CreateRotationX((float)Math.PI / 4f);
+            Matrix4X4<float> rotz = Matrix4X4.CreateRotationZ((float)Math.PI / 4f);
+            Matrix4X4<float> roty = Matrix4X4.CreateRotationY((float)cubeArrangementModel.DiamondCubeLocalAngle);
+            Matrix4X4<float> trans = Matrix4X4.CreateTranslation(4f, 4f, 0f);
+            Matrix4X4<float> rotGlobalY = Matrix4X4.CreateRotationY((float)cubeArrangementModel.DiamondCubeGlobalYAngle);
+            Matrix4X4<float> dimondCubeModelMatrix = diamondScale * rotx * rotz * roty * trans * rotGlobalY;
+            SetModelMatrix(dimondCubeModelMatrix);
+            teapot.Draw();
+
+            // draw skybox
+            DrawSkybox();
+
+            // This is where you'll do all of your ImGUi rendering
+            // Here, we're just showing the ImGui built-in demo window.
+            //ImGuiNET.ImGui.ShowDemoWindow();
+            ImGui.Begin("Beallitasok", ImGuiWindowFlags.AlwaysAutoResize);
+            ImGui.SliderFloat("Fenyerosseg", ref LightIntensity, 0, 1);
+            ImGui.SliderFloat("Shininess", ref Shininess, 0, 100);
+            ImGui.End();
+
+            // Make sure ImGui renders too!
+            controller.Render();
+        }
+
+        private static unsafe void DrawSkybox()
+        {
+            Gl.Uniform1(Gl.GetUniformLocation(program, "isSkybox"), 1);
+            var skyboxModelMatrix = Matrix4X4.CreateTranslation(cameraDescriptor.Position);
+            SetModelMatrix(skyboxModelMatrix);
+            int textureLocation = Gl.GetUniformLocation(program, TextureVariableName);
+            if (textureLocation == -1)
+                throw new Exception($"{TextureVariableName} uniform not found.");
+            Gl.Uniform1(textureLocation, 0);
+            Gl.ActiveTexture(TextureUnit.Texture0);
+            Gl.BindTexture(TextureTarget.Texture2D, skybox.texture.Value);
+            skybox.Draw();
+            Gl.Uniform1(Gl.GetUniformLocation(program, "isSkybox"), 0);
+        }
+
+        private static unsafe void SetLightColor(Vector3 lightColor)
+        {
+            SetUniform3(lightColor, LightColorVariableName);
+        }
+
+        private static unsafe void SetLightPosition(Vector3 lightPosition)
+        {
+            SetUniform3(lightPosition, LightPositionVariableName);
+        }
+
+        private static unsafe void SetViewPosition(Vector3 viewPosition)
+        {
+            SetUniform3(viewPosition, ViewPosVariableName);
+        }
+
+        private static unsafe void SetUniform3(Vector3 lightColor, string variabelName)
+        {
+            int location = Gl.GetUniformLocation(program, variabelName);
+
+            if (location == -1)
+            {
+                throw new Exception($"{LightColorVariableName} uniform not found on shader.");
+            }
+
+            Gl.Uniform3(location, lightColor);
+            CheckError();
+        }
+
+        private static unsafe void SetUniform1(float value, string variabelName)
+        {
+            int location = Gl.GetUniformLocation(program, variabelName);
+
+            if (location == -1)
+            {
+                throw new Exception($"{LightColorVariableName} uniform not found on shader.");
+            }
+
+            Gl.Uniform1(location, value);
+            CheckError();
+        }
+
+        private static unsafe void SetModelMatrix(Matrix4X4<float> modelMatrix)
+        {
+            // set model matrix
+            int location = Gl.GetUniformLocation(program, ModelMatrixVariableName);
+
+            if (location == -1)
+            {
+                throw new Exception($"{ModelMatrixVariableName} uniform not found on shader.");
+            }
+
+            Gl.UniformMatrix4(location, 1, false, (float*)&modelMatrix);
+            CheckError();
+
+            // set normal matrix
+            var modelMatrixWithoutTranslation = new Matrix4X4<float>(modelMatrix.Row1, modelMatrix.Row2, modelMatrix.Row3, modelMatrix.Row4);
+            modelMatrixWithoutTranslation.M41 = 0;
+            modelMatrixWithoutTranslation.M42 = 0;
+            modelMatrixWithoutTranslation.M43 = 0;
+            modelMatrixWithoutTranslation.M44 = 1;
+            Matrix4X4<float> modelInvers;
+            Matrix4X4.Invert<float>(modelMatrixWithoutTranslation, out modelInvers);
+            Matrix3X3<float> normalMatrix = new Matrix3X3<float>(Matrix4X4.Transpose(modelInvers));
+
+
+            location = Gl.GetUniformLocation(program, NormalMatrixVariableName);
+
+            if (location == -1)
+            {
+                throw new Exception($"{NormalMatrixVariableName} uniform not found on shader.");
+            }
+
+            Gl.UniformMatrix3(location, 1, false, (float*)&normalMatrix);
+            CheckError();
+
+        }
+
+        private static unsafe void SetViewMatrix()
+        {
+            var viewMatrix = Matrix4X4.CreateLookAt(cameraDescriptor.Position, cameraDescriptor.Target, cameraDescriptor.UpVector);
+            int location = Gl.GetUniformLocation(program, ViewMatrixVariableName);
+
+            if (location == -1)
+            {
+                throw new Exception($"{ViewMatrixVariableName} uniform not found on shader.");
+            }
+
+            Gl.UniformMatrix4(location, 1, false, (float*)&viewMatrix);
+            CheckError();
+        }
+
+        private static unsafe void SetProjectionMatrix()
+        {
+            var projectionMatrix = Matrix4X4.CreatePerspectiveFieldOfView<float>((float)(Math.PI / 2), 1024f / 768f, 0.1f, 100);
+            int location = Gl.GetUniformLocation(program, ProjectionMatrixVariableName);
+
+            if (location == -1)
+            {
+                throw new Exception($"{ProjectionMatrixVariableName} uniform not found on shader.");
+            }
+
+            Gl.UniformMatrix4(location, 1, false, (float*)&projectionMatrix);
+            CheckError();
+        }
+
+        public static void CheckError()
+        {
+            var error = (Silk.NET.OpenGL.ErrorCode)Gl.GetError();
+            if (error != ErrorCode.NoError)
+                throw new Exception("GL.GetError() returned " + error.ToString());
+        }
+
+        private static void GlWindow_Closing()
+        {
+            teapot.Dispose();
+        }
+    }
+}
