@@ -80,6 +80,9 @@ namespace GrafikaProjekt
             List<float> glColors = new List<float>();
             List<uint> glIndices = new List<uint>();
 
+            // a mar felvett csucsok, mint a szeminariumban: kulcs a csucs szovegkent, ertek a sorszama
+            Dictionary<string, int> glVertexIndices = new Dictionary<string, int>();
+
             for (int f = 0; f < objFaces.Count; ++f)
             {
                 var objFace = objFaces[f];
@@ -98,25 +101,35 @@ namespace GrafikaProjekt
                 for (int i = 0; i < 3; ++i)
                 {
                     var objVertex = objVertices[objFace[i] - 1];
-                    glVertices.AddRange(objVertex);
+
+                    // a csucs: pozicio + normalis
+                    List<float> glVertex = new List<float>();
+                    glVertex.AddRange(objVertex);
 
                     if (objFaceNormal[i] > 0)
                     {
                         // a fajlban megadott normalis
-                        glVertices.AddRange(objNormals[objFaceNormal[i] - 1]);
+                        glVertex.AddRange(objNormals[objFaceNormal[i] - 1]);
                     }
                     else
                     {
                         // nincs megadva, a szamolt lapnormalis
-                        glVertices.Add(faceNormal.X);
-                        glVertices.Add(faceNormal.Y);
-                        glVertices.Add(faceNormal.Z);
+                        glVertex.Add(faceNormal.X);
+                        glVertex.Add(faceNormal.Y);
+                        glVertex.Add(faceNormal.Z);
                     }
 
-                    glColors.AddRange(color);
+                    // ha ilyen csucs meg nem volt, felvesszuk
+                    var glVertexStringKey = string.Join(" ", glVertex);
+                    if (!glVertexIndices.ContainsKey(glVertexStringKey))
+                    {
+                        glVertices.AddRange(glVertex);
+                        glColors.AddRange(color);
+                        glVertexIndices.Add(glVertexStringKey, glVertexIndices.Count);
+                    }
 
-                    // minden haromszognek sajat 3 csucsa van, ezert az index csak a sorszam
-                    glIndices.Add((uint)glIndices.Count);
+                    // a haromszogbe a csucs sorszama kerul
+                    glIndices.Add((uint)glVertexIndices[glVertexStringKey]);
                 }
             }
 
