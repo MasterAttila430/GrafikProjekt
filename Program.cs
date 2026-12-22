@@ -25,10 +25,14 @@ namespace GrafikaProjekt
 
         private static GlObject laneLine;
 
+        // a fu: egy nagy, lapos zold kocka az ut alatt
+        private static GlObject grass;
+
         // egy sav szelessege es az ut hossza
         private const float LaneWidth = 3f;
 
-        private const float RoadLength = 80f;
+        // az ut nagyon hosszu, hogy ne lassuk a veget, a horizontig tart
+        private const float RoadLength = 1000f;
 
         private static IWindow glWindow;
 
@@ -130,6 +134,10 @@ namespace GrafikaProjekt
             float[] laneLineColor = [1.0f, 1.0f, 1.0f, 1.0f];
             laneLine = GlObject.CreateCube(Gl, laneLineColor);
 
+            // a fu zold
+            float[] grassColor = [0.4f, 0.75f, 0.35f, 1.0f];
+            grass = GlObject.CreateCube(Gl, grassColor);
+
             Gl.ClearColor(System.Drawing.Color.White);
 
             Gl.Enable(EnableCap.DepthTest);
@@ -208,6 +216,9 @@ namespace GrafikaProjekt
             SetLightPosition(new Vector3(0, 100, 100));
             SetViewPosition(new Vector3(cameraDescriptor.Position.X, cameraDescriptor.Position.Y, cameraDescriptor.Position.Z));
 
+            // a fu az ut alatt
+            DrawGrass();
+
             // az ut a 3 savval
             DrawRoad();
 
@@ -251,18 +262,29 @@ namespace GrafikaProjekt
             Gl.Uniform1(Gl.GetUniformLocation(program, "hasTexture"), 0);
         }
 
+        private static unsafe void DrawGrass()
+        {
+            // a kockat nagyon szelesre es laposra nyujtjuk, hogy a horizontig erjen
+            var grassScale = Matrix4X4.CreateScale(2000f, 0.1f, 2000f);
+            // a teteje y = -0.05-nel van, kicsit az ut alatt, igy az ut latszik rajta
+            var grassTranslation = Matrix4X4.CreateTranslation(0f, -0.1f, 0f);
+            SetModelMatrix(grassScale * grassTranslation);
+            grass.Draw();
+        }
+
         private static unsafe void DrawRoad()
         {
             // az ut: a kockat 3 sav szelesre, laposra es hosszura nyujtjuk
             // a teteje y = 0-nal van, ott allnak az autok
             var roadScale = Matrix4X4.CreateScale(3 * LaneWidth, 0.1f, RoadLength);
-            // nagy resze elottunk van (-z fele), egy kicsi a kamera mogott
-            var roadTranslation = Matrix4X4.CreateTranslation(0f, -0.05f, -RoadLength / 2 + 10f);
+            // nagy resze elottunk van (-z fele), 50 egyseg a kamera mogott,
+            // hogy oldalnezetben se lassuk a veget
+            var roadTranslation = Matrix4X4.CreateTranslation(0f, -0.05f, -RoadLength / 2 + 50f);
             SetModelMatrix(roadScale * roadTranslation);
             road.Draw();
 
             // szaggatott csikok a savok kozott: 2 egyseg csik, utana 4 egyseg hely
-            for (float z = 10f; z > -RoadLength + 10f; z -= 6f)
+            for (float z = 50f; z > -RoadLength + 50f; z -= 6f)
             {
                 // bal csik: a bal es a kozepso sav kozott
                 var leftLine = Matrix4X4.CreateScale(0.15f, 0.02f, 2f) * Matrix4X4.CreateTranslation(-LaneWidth / 2, 0.01f, z);
@@ -386,7 +408,8 @@ namespace GrafikaProjekt
         {
             // 60 fokos latoszog, az ablak aranyaval, hogy ne nyuljon szet a kep
             float aspectRatio = (float)glWindow.Size.X / glWindow.Size.Y;
-            var projectionMatrix = Matrix4X4.CreatePerspectiveFieldOfView<float>((float)(Math.PI / 3), aspectRatio, 0.1f, 100);
+            // 1000 egysegig latunk el, hogy az ut es a fu is a horizontig erjen
+            var projectionMatrix = Matrix4X4.CreatePerspectiveFieldOfView<float>((float)(Math.PI / 3), aspectRatio, 0.1f, 1000);
             int location = Gl.GetUniformLocation(program, ProjectionMatrixVariableName);
 
             if (location == -1)
@@ -411,6 +434,7 @@ namespace GrafikaProjekt
             deliveryCar.Dispose();
             road.Dispose();
             laneLine.Dispose();
+            grass.Dispose();
         }
     }
 }
