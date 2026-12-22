@@ -18,9 +18,7 @@ namespace GrafikaProjekt
                 CameraMode = 0;
         }
 
-        /// <summary>
-        /// Gets the position of the camera.
-        /// </summary>
+        // a kamera helye: a kisbusz helye + egy eltolas, a nezettol fuggoen
         public Vector3D<float> Position
         {
             get
@@ -43,9 +41,7 @@ namespace GrafikaProjekt
             }
         }
 
-        /// <summary>
-        /// Gets the target point of the camera view.
-        /// </summary>
+        // a pont, ahova a kamera nez
         public Vector3D<float> Target
         {
             get
@@ -68,14 +64,11 @@ namespace GrafikaProjekt
             }
         }
 
-        /// <summary>
-        /// Gets the up vector of the camera.
-        /// </summary>
+        // a kamera felfele iranya: mindig az y tengely
         public Vector3D<float> UpVector
         {
             get
             {
-                // a felfele irany mindig az y tengely
                 return new Vector3D<float>(0f, 1f, 0f);
             }
         }

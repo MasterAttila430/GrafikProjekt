@@ -19,43 +19,42 @@ namespace GrafikaProjekt
 
         GL Gl;
 
-        private bool disposedValue;
-
         // kocka egy szinnel, ebbol keszul az ut es a csikok is
         public static unsafe GlObject CreateCube(GL Gl, float[] color)
         {
+            // csucsonkent: pozicio (x, y, z) es normalis (nx, ny, nz)
             float[] vertexArray = new float[] {
-                // top face
+                // teteje
                 -0.5f, 0.5f, 0.5f, 0f, 1f, 0f,
                 0.5f, 0.5f, 0.5f, 0f, 1f, 0f,
                 0.5f, 0.5f, -0.5f, 0f, 1f, 0f,
                 -0.5f, 0.5f, -0.5f, 0f, 1f, 0f,
 
-                // front face
+                // eleje (+z)
                 -0.5f, 0.5f, 0.5f, 0f, 0f, 1f,
                 -0.5f, -0.5f, 0.5f, 0f, 0f, 1f,
                 0.5f, -0.5f, 0.5f, 0f, 0f, 1f,
                 0.5f, 0.5f, 0.5f, 0f, 0f, 1f,
 
-                // left face
+                // bal oldala
                 -0.5f, 0.5f, 0.5f, -1f, 0f, 0f,
                 -0.5f, 0.5f, -0.5f, -1f, 0f, 0f,
                 -0.5f, -0.5f, -0.5f, -1f, 0f, 0f,
                 -0.5f, -0.5f, 0.5f, -1f, 0f, 0f,
 
-                // bottom face
+                // alja
                 -0.5f, -0.5f, 0.5f, 0f, -1f, 0f,
                 0.5f, -0.5f, 0.5f,0f, -1f, 0f,
                 0.5f, -0.5f, -0.5f,0f, -1f, 0f,
                 -0.5f, -0.5f, -0.5f,0f, -1f, 0f,
 
-                // back face
+                // hatulja (-z)
                 0.5f, 0.5f, -0.5f, 0f, 0f, -1f,
                 -0.5f, 0.5f, -0.5f,0f, 0f, -1f,
                 -0.5f, -0.5f, -0.5f,0f, 0f, -1f,
                 0.5f, -0.5f, -0.5f,0f, 0f, -1f,
 
-                // right face
+                // jobb oldala
                 0.5f, 0.5f, 0.5f, 1f, 0f, 0f,
                 0.5f, 0.5f, -0.5f,1f, 0f, 0f,
                 0.5f, -0.5f, -0.5f,1f, 0f, 0f,
@@ -92,76 +91,51 @@ namespace GrafikaProjekt
 
         public static unsafe GlObject CreateSkyBox(GL Gl)
         {
-            // vx, vy, vz, nx, ny, nz, tu, tv
+            // csucsonkent: pozicio (x, y, z), normalis (nx, ny, nz) es hely a kepen (u, v)
+            // a normalisok befele mutatnak, mert a kockat belulrol nezzuk
             float[] vertexArray = new float[] {
-                // top face
+                // teteje
                 -0.5f, 0.5f, 0.5f, 0f, -1f, 0f, 1f/4f, 0f/4f,
                 0.5f, 0.5f, 0.5f, 0f, -1f, 0f, 2f/4f, 0f/4f,
                 0.5f, 0.5f, -0.5f, 0f, -1f, 0f, 2f/4f, 1f/3f,
                 -0.5f, 0.5f, -0.5f, 0f, -1f, 0f, 1f/4f, 1f/3f,
 
-                // front face
+                // +z oldala: mogottunk
                 -0.5f, 0.5f, 0.5f, 0f, 0f, -1f, 1, 1f/3f,
                 -0.5f, -0.5f, 0.5f, 0f, 0f, -1f, 4f/4f, 2f/3f,
                 0.5f, -0.5f, 0.5f, 0f, 0f, -1f, 3f/4f, 2f/3f,
                 0.5f, 0.5f, 0.5f, 0f, 0f, -1f,  3f/4f, 1f/3f,
 
-                // left face
+                // bal oldala (-x)
                 -0.5f, 0.5f, 0.5f, 1f, 0f, 0f, 0, 1f/3f,
                 -0.5f, 0.5f, -0.5f, 1f, 0f, 0f,1f/4f, 1f/3f,
                 -0.5f, -0.5f, -0.5f, 1f, 0f, 0f, 1f/4f, 2f/3f,
                 -0.5f, -0.5f, 0.5f, 1f, 0f, 0f, 0f/4f, 2f/3f,
 
-                // bottom face
+                // alja
                 -0.5f, -0.5f, 0.5f, 0f, 1f, 0f, 1f/4f, 1f,
                 0.5f, -0.5f, 0.5f,0f, 1f, 0f, 2f/4f, 1f,
                 0.5f, -0.5f, -0.5f,0f, 1f, 0f, 2f/4f, 2f/3f,
                 -0.5f, -0.5f, -0.5f,0f, 1f, 0f, 1f/4f, 2f/3f,
 
-                // back face
+                // -z oldala: elottunk, erre megyunk
                  0.5f, 0.5f, -0.5f, 0f, 0f, 1f, 2f/4f, 1f/3f,
                 -0.5f, 0.5f, -0.5f, 0f, 0f, 1f, 1f/4f, 1f/3f,
                 -0.5f, -0.5f, -0.5f,0f, 0f, 1f, 1f/4f, 2f/3f,
                 0.5f, -0.5f, -0.5f,0f, 0f, 1f, 2f/4f, 2f/3f,
 
-                // right face
+                // jobb oldala (+x)
                  0.5f, 0.5f, 0.5f, -1f, 0f, 0f, 3f/4f, 1f/3f,
                 0.5f, 0.5f, -0.5f,-1f, 0f, 0f, 2f/4f, 1f/3f,
                 0.5f, -0.5f, -0.5f, -1f, 0f, 0f, 2f/4f, 2f/3f,
                 0.5f, -0.5f, 0.5f, -1f, 0f, 0f, 3f/4f, 2f/3f,
             };
 
-            float[] colorArray = new float[] {
-                0.0f, 0.0f, 0.0f, 1.0f,
-                0.0f, 0.0f, 0.0f, 1.0f,
-                0.0f, 0.0f, 0.0f, 1.0f,
-                0.0f, 0.0f, 0.0f, 1.0f,
-
-                0.0f, 0.0f, 0.0f, 1.0f,
-                0.0f, 0.0f, 0.0f, 1.0f,
-                0.0f, 0.0f, 0.0f, 1.0f,
-                0.0f, 0.0f, 0.0f, 1.0f,
-
-                0.0f, 0.0f, 0.0f, 1.0f,
-                0.0f, 0.0f, 0.0f, 1.0f,
-                0.0f, 0.0f, 0.0f, 1.0f,
-                0.0f, 0.0f, 0.0f, 1.0f,
-
-                0.0f, 0.0f, 0.0f, 1.0f,
-                0.0f, 0.0f, 0.0f, 1.0f,
-                0.0f, 0.0f, 0.0f, 1.0f,
-                0.0f, 0.0f, 0.0f, 1.0f,
-
-                0.0f, 0.0f, 0.0f, 1.0f,
-                0.0f, 0.0f, 0.0f, 1.0f,
-                0.0f, 0.0f, 0.0f, 1.0f,
-                0.0f, 0.0f, 0.0f, 1.0f,
-
-                0.0f, 0.0f, 0.0f, 1.0f,
-                0.0f, 0.0f, 0.0f, 1.0f,
-                0.0f, 0.0f, 0.0f, 1.0f,
-                0.0f, 0.0f, 0.0f, 1.0f,
-            };
+            // a szin itt nem szamit (a kepbol jon), de minden csucsnak kell egy, ezert fekete
+            List<float> colorList = new List<float>();
+            for (int i = 0; i < 24; i++)
+                colorList.AddRange(new float[] { 0.0f, 0.0f, 0.0f, 1.0f });
+            float[] colorArray = colorList.ToArray();
 
             uint[] indexArray = new uint[] {
                 0, 2, 1,
@@ -193,14 +167,15 @@ namespace GrafikaProjekt
         {
             ImageResult result;
 
-            using (Stream skyBoxStream = typeof(GlObject).Assembly.GetManifestResourceStream("GrafikaProjekt.Resources." + textureName))
+            using (Stream imageStream = typeof(GlObject).Assembly.GetManifestResourceStream("GrafikaProjekt.Resources." + textureName))
             {
-                result = ImageResult.FromStream(skyBoxStream, ColorComponents.RedGreenBlueAlpha);
+                result = ImageResult.FromStream(imageStream, ColorComponents.RedGreenBlueAlpha);
             }
 
             return result;
         }
 
+        // a csucsok, szinek, indexek (es ha van, a textura) feltoltese a GPU-ra, egy VAO-ba
         internal static unsafe GlObject CreateGlObjectFromDescriptions(GL Gl, float[] vertexArray, float[] colorArray, uint[] indexArray, ImageResult textureImage = null)
         {
             uint vao = Gl.GenVertexArray();
@@ -211,6 +186,7 @@ namespace GrafikaProjekt
             uint offsetTexture = offsetNormal + (3 * sizeof(float));
             uint vertexSize = textureImage == null ? offsetTexture : offsetTexture + (2 * sizeof(float));
 
+            // a csucsok bufferje: pozicio (0), normalis (2) es ha van textura, a hely a kepen (3)
             uint vertices = Gl.GenBuffer();
             Gl.BindBuffer(GLEnum.ArrayBuffer, vertices);
             Gl.BufferData(GLEnum.ArrayBuffer, (ReadOnlySpan<float>)vertexArray.AsSpan(), GLEnum.StaticDraw);
@@ -227,6 +203,7 @@ namespace GrafikaProjekt
 
             Gl.BindBuffer(GLEnum.ArrayBuffer, 0);
 
+            // a szinek kulon bufferben vannak (1)
             uint colors = Gl.GenBuffer();
             Gl.BindBuffer(GLEnum.ArrayBuffer, colors);
             Gl.BufferData(GLEnum.ArrayBuffer, (ReadOnlySpan<float>)colorArray.AsSpan(), GLEnum.StaticDraw);
@@ -234,6 +211,7 @@ namespace GrafikaProjekt
             Gl.EnableVertexAttribArray(1);
             Gl.BindBuffer(GLEnum.ArrayBuffer, 0);
 
+            // az indexek: melyik 3 csucs alkot egy haromszoget
             uint indices = Gl.GenBuffer();
             Gl.BindBuffer(GLEnum.ElementArrayBuffer, indices);
             Gl.BufferData(GLEnum.ElementArrayBuffer, (ReadOnlySpan<uint>)indexArray.AsSpan(), GLEnum.StaticDraw);
@@ -243,12 +221,12 @@ namespace GrafikaProjekt
             uint? texture = null;
             if (textureImage != null)
             {
-                // create texture
+                // a textura letrehozasa es bekotese a 0. texturaegysegre
                 texture = Gl.GenTexture();
-                // activate texture 0
                 Gl.ActiveTexture(TextureUnit.Texture0);
-                // bind texture to 0
                 Gl.BindTexture(TextureTarget.Texture2D, texture.Value);
+
+                // a kep atkuldese a GPU-ra
 
                 var textureBytes = (ReadOnlySpan<byte>)(textureImage.Data.AsSpan());
 
@@ -259,7 +237,6 @@ namespace GrafikaProjekt
                 // Linear: a kozeli kepek simabbak, nem pixelesek
                 Gl.TexParameterI(TextureTarget.Texture2D, TextureParameterName.TextureMinFilter, (int)TextureMinFilter.Linear);
                 Gl.TexParameterI(TextureTarget.Texture2D, TextureParameterName.TextureMagFilter, (int)TextureMagFilter.Linear);
-                // unbinde texture
                 Gl.BindTexture(TextureTarget.Texture2D, 0);
             }
 
@@ -277,40 +254,16 @@ namespace GrafikaProjekt
             this.indexArrayLength = indexArrayLength;
         }
 
-        protected virtual void Dispose(bool disposing)
-        {
-            if (!disposedValue)
-            {
-                if (disposing)
-                {
-                    // TODO: dispose managed state (managed objects)
-                }
-
-                // TODO: free unmanaged resources (unmanaged objects) and override finalizer
-                Gl.DeleteBuffer(vertices);
-                Gl.DeleteBuffer(colors);
-                Gl.DeleteBuffer(indices);
-                Gl.DeleteVertexArray(vao);
-
-                // TODO: set large fields to null
-                disposedValue = true;
-            }
-        }
-
-        // // TODO: override finalizer only if 'Dispose(bool disposing)' has code to free unmanaged resources
-        ~GlObject()
-        {
-            // Do not change this code. Put cleanup code in 'Dispose(bool disposing)' method
-            Dispose(disposing: false);
-        }
-
+        // bezaraskor a GPU-n levo bufferek torlese
         public void Dispose()
         {
-            // Do not change this code. Put cleanup code in 'Dispose(bool disposing)' method
-            Dispose(disposing: true);
-            GC.SuppressFinalize(this);
+            Gl.DeleteBuffer(vertices);
+            Gl.DeleteBuffer(colors);
+            Gl.DeleteBuffer(indices);
+            Gl.DeleteVertexArray(vao);
         }
 
+        // rajzolas: a VAO es az indexek alapjan kirajzoljuk a haromszogeket
         internal unsafe void Draw()
         {
             Gl.BindVertexArray(vao);

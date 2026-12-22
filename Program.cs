@@ -1,10 +1,8 @@
 ﻿using ImGuiNET;
-using Silk.NET.Core.Native;
 using Silk.NET.Input;
 using Silk.NET.Maths;
 using Silk.NET.OpenGL;
 using Silk.NET.OpenGL.Extensions.ImGui;
-using Silk.NET.Vulkan;
 using Silk.NET.Windowing;
 using System.Numerics;
 using System.Reflection;
@@ -13,10 +11,6 @@ namespace GrafikaProjekt
 {
     internal class Program
     {
-        private static CameraDescriptor cameraDescriptor;
-
-        private static GlObject skybox;
-
         // a jatekos auto: futar kisbusz
         private static GlObject deliveryCar;
 
@@ -31,7 +25,10 @@ namespace GrafikaProjekt
         // a hazak az ut ket oldalan: 3 fele epulet a Kenney City Kit-bol
         private static GlObject[] buildings;
 
-        // egy sav szelessege es az ut hossza
+        // az egbolt: egy kocka, belulrol a skybox kepevel
+        private static GlObject skybox;
+
+        // egy sav szelessege
         private const float LaneWidth = 3f;
 
         // az ut 1500 hosszu: egy kor (500) es meg amennyit elore latunk (1000)
@@ -65,6 +62,10 @@ namespace GrafikaProjekt
 
         private const float Gravity = 30f;
 
+        // a kamera: harom nezet, a C gombbal valtunk kozottuk
+        private static CameraDescriptor cameraDescriptor;
+
+        // az ablak, az OpenGL, a billentyuzet es az ImGui (a szeminariumbol)
         private static IWindow glWindow;
 
         private static GL Gl;
@@ -72,6 +73,9 @@ namespace GrafikaProjekt
         private static IInputContext inputContext;
 
         private static ImGuiController controller = null;
+
+        // a shader program es a benne levo valtozok (uniformok) nevei
+        private static uint program;
 
         private const string ModelMatrixVariableName = "uModel";
         private const string NormalMatrixVariableName = "uNormal";
@@ -84,13 +88,10 @@ namespace GrafikaProjekt
 
         private const string TextureVariableName = "uTexture";
 
-        private static float LightIntensity = 1;
-
         private const string ShinenessVariableName = "uShininess";
 
-        private static float Shininess = 50;
-
-        private static uint program;
+        // a csillogas erossege: minel nagyobb, annal kisebb es elesebb a fenyes folt
+        private const float Shininess = 50f;
 
         static void Main(string[] args)
         {
@@ -100,6 +101,7 @@ namespace GrafikaProjekt
 
             glWindow = Window.Create(options);
 
+            // az ablak esemenyei: betoltes, frissites (mozgas), rajzolas, bezaras
             glWindow.Load += GlWindow_Load;
             glWindow.Update += GlWindow_Update;
             glWindow.Render += GlWindow_Render;
@@ -108,22 +110,61 @@ namespace GrafikaProjekt
             glWindow.Run();
         }
 
-        /// <summary>
-        /// Reads an embedded resource as string.
-        /// </summary>
-        /// <param name="resourceName"></param>
-        /// <returns></returns>
-        /// <exception cref="NotImplementedException"></exception>
-        private static string GetEmbeddedResourceString(string resourceName)
+        private static void GlWindow_Load()
         {
-            var resourceFullName = Assembly.GetExecutingAssembly().GetName().Name + "." + resourceName;
+            cameraDescriptor = new CameraDescriptor();
 
-            using (var resStream = Assembly.GetExecutingAssembly().GetManifestResourceStream(resourceFullName))
-            using (StreamReader srResStream = new StreamReader(resStream))
+            Gl = glWindow.CreateOpenGL();
+
+            // a billentyuzet: gomb lenyomasakor a Kp_KeyDown fut le
+            inputContext = glWindow.CreateInput();
+            foreach (var kp in inputContext.Keyboards)
             {
-                var text = srResStream.ReadToEnd();
-                return text;
+                kp.KeyDown += Kp_KeyDown;
             }
+
+            controller = new ImGuiController(Gl, glWindow, inputContext);
+
+            skybox = GlObject.CreateSkyBox(Gl);
+
+            // a futar kisbusz betoltese obj fajlbol, a Kenney texturaval (colormap.png)
+            float[] deliveryCarColor = [1.0f, 0.5f, 0.1f, 1.0f];
+            deliveryCar = ObjectResourceReader.CreateObjectFromResource(Gl, "delivery.obj", deliveryCarColor, "colormap.png");
+
+            // az ut szurke, a csikok feherek
+            float[] roadColor = [0.3f, 0.3f, 0.3f, 1.0f];
+            road = GlObject.CreateCube(Gl, roadColor);
+
+            float[] laneLineColor = [1.0f, 1.0f, 1.0f, 1.0f];
+            laneLine = GlObject.CreateCube(Gl, laneLineColor);
+
+            // a fu zold
+            float[] grassColor = [0.4f, 0.75f, 0.35f, 1.0f];
+            grass = GlObject.CreateCube(Gl, grassColor);
+
+            // a hazak betoltese, a varosi csomag sajat texturajaval (city-colormap.png)
+            float[] buildingColor = [0.8f, 0.8f, 0.8f, 1.0f];
+            buildings = new GlObject[3];
+            buildings[0] = ObjectResourceReader.CreateObjectFromResource(Gl, "building-g.obj", buildingColor, "city-colormap.png");
+            buildings[1] = ObjectResourceReader.CreateObjectFromResource(Gl, "building-l.obj", buildingColor, "city-colormap.png");
+            buildings[2] = ObjectResourceReader.CreateObjectFromResource(Gl, "building-skyscraper-a.obj", buildingColor, "city-colormap.png");
+
+            // hatterszin (a skybox ugyis eltakarja)
+            Gl.ClearColor(System.Drawing.Color.White);
+
+            // melysegteszt: a kozelebbi objektum eltakarja a tavolabbit
+            Gl.Enable(EnableCap.DepthTest);
+            Gl.DepthFunc(DepthFunction.Lequal);
+
+            SetUpGlProgramAndShaders();
+
+            Gl.UseProgram(program);
+
+            // ha atmeretezzuk az ablakot, a rajzolasi terulet is valtozzon vele
+            glWindow.FramebufferResize += s =>
+            {
+                Gl.Viewport(s);
+            };
         }
 
         private static void Kp_KeyDown(IKeyboard keyboard, Key key, int arg3)
@@ -162,110 +203,21 @@ namespace GrafikaProjekt
             }
         }
 
-        private static void GlWindow_Load()
-        {
-            cameraDescriptor = new CameraDescriptor();
-
-            Gl = glWindow.CreateOpenGL();
-
-            inputContext = glWindow.CreateInput();
-
-            foreach (var kp in inputContext.Keyboards)
-            {
-                kp.KeyDown += Kp_KeyDown;
-            }
-
-            controller = new ImGuiController(Gl, glWindow, inputContext);
-
-            skybox = GlObject.CreateSkyBox(Gl);
-
-            // a futar kisbusz betoltese obj fajlbol, a Kenney texturaval (colormap.png)
-            float[] deliveryCarColor = [1.0f, 0.5f, 0.1f, 1.0f];
-            deliveryCar = ObjectResourceReader.CreateObjectFromResource(Gl, "delivery.obj", deliveryCarColor, "colormap.png");
-
-            // az ut szurke, a csikok feherek
-            float[] roadColor = [0.3f, 0.3f, 0.3f, 1.0f];
-            road = GlObject.CreateCube(Gl, roadColor);
-
-            float[] laneLineColor = [1.0f, 1.0f, 1.0f, 1.0f];
-            laneLine = GlObject.CreateCube(Gl, laneLineColor);
-
-            // a fu zold
-            float[] grassColor = [0.4f, 0.75f, 0.35f, 1.0f];
-            grass = GlObject.CreateCube(Gl, grassColor);
-
-            // a hazak betoltese, a varosi csomag sajat texturajaval (city-colormap.png)
-            float[] buildingColor = [0.8f, 0.8f, 0.8f, 1.0f];
-            buildings = new GlObject[3];
-            buildings[0] = ObjectResourceReader.CreateObjectFromResource(Gl, "building-g.obj", buildingColor, "city-colormap.png");
-            buildings[1] = ObjectResourceReader.CreateObjectFromResource(Gl, "building-l.obj", buildingColor, "city-colormap.png");
-            buildings[2] = ObjectResourceReader.CreateObjectFromResource(Gl, "building-skyscraper-a.obj", buildingColor, "city-colormap.png");
-
-            Gl.ClearColor(System.Drawing.Color.White);
-
-            Gl.Enable(EnableCap.DepthTest);
-            Gl.DepthFunc(DepthFunction.Lequal);
-
-            SetUpGlProgramAndShaders();
-
-            Gl.UseProgram(program);
-
-            // Handle resizes
-            glWindow.FramebufferResize += s =>
-            {
-                // Adjust the viewport to the new window size
-                Gl.Viewport(s);
-            };
-        }
-
-        private static void SetUpGlProgramAndShaders()
-        {
-            uint vshader = Gl.CreateShader(ShaderType.VertexShader);
-            uint fshader = Gl.CreateShader(ShaderType.FragmentShader);
-
-            Gl.Enable(EnableCap.CullFace);
-            Gl.CullFace(TriangleFace.Back);
-
-            var vertexShaderSource = GetEmbeddedResourceString("Shaders.VertexShader.vert");
-            Gl.ShaderSource(vshader, vertexShaderSource);
-            Gl.CompileShader(vshader);
-            Gl.GetShader(vshader, ShaderParameterName.CompileStatus, out int vStatus);
-            if (vStatus != (int)GLEnum.True)
-                throw new Exception("Vertex shader failed to compile: " + Gl.GetShaderInfoLog(vshader));
-
-            var fragmentShaderSource = GetEmbeddedResourceString("Shaders.FragmentShader.frag");
-            Gl.ShaderSource(fshader, fragmentShaderSource);
-            Gl.CompileShader(fshader);
-            Gl.GetShader(fshader, ShaderParameterName.CompileStatus, out int fStatus);
-            if (fStatus != (int)GLEnum.True)
-                throw new Exception("Fragment shader failed to compile: " + Gl.GetShaderInfoLog(fshader));
-
-            program = Gl.CreateProgram();
-            Gl.AttachShader(program, vshader);
-            Gl.AttachShader(program, fshader);
-            Gl.LinkProgram(program);
-
-            Gl.DetachShader(program, vshader);
-            Gl.DetachShader(program, fshader);
-            Gl.DeleteShader(vshader);
-            Gl.DeleteShader(fshader);
-            if ((ErrorCode)Gl.GetError() != ErrorCode.NoError)
-            {
-            }
-
-            Gl.GetProgram(program, GLEnum.LinkStatus, out var status);
-            if (status == 0)
-            {
-                Console.WriteLine($"Error linking shader {Gl.GetProgramInfoLog(program)}");
-            }
-        }
-
         private static void GlWindow_Update(double deltaTime)
         {
             controller.Update((float)deltaTime);
 
+            // a kisbusz mozgatasa: elore, savvaltas, ugras
+            MoveDeliveryCar((float)deltaTime);
+
+            // a kamera koveti a kisbuszt (az ugrast nem, hogy latszodjon)
+            cameraDescriptor.CarPosition = new Vector3D<float>(carX, 0f, carZ);
+        }
+
+        private static void MoveDeliveryCar(float deltaTime)
+        {
             // a kisbusz halad elore (-z fele): megtett ut = sebesseg * eltelt ido
-            carZ -= carSpeed * (float)deltaTime;
+            carZ -= carSpeed * deltaTime;
 
             // ha elerte a kor veget, elolrol kezdi
             if (carZ < -RoundLength)
@@ -274,13 +226,13 @@ namespace GrafikaProjekt
             // savvaltas: az x lassan atcsuszik a cel sav kozepere
             float targetX = carLane * LaneWidth;
             if (carX < targetX)
-                carX = Math.Min(carX + LaneChangeSpeed * (float)deltaTime, targetX);
+                carX = Math.Min(carX + LaneChangeSpeed * deltaTime, targetX);
             else if (carX > targetX)
-                carX = Math.Max(carX - LaneChangeSpeed * (float)deltaTime, targetX);
+                carX = Math.Max(carX - LaneChangeSpeed * deltaTime, targetX);
 
             // ugras: felfele megy, a gravitacio lassitja, aztan visszahuzza
-            carVerticalSpeed -= Gravity * (float)deltaTime;
-            carY += carVerticalSpeed * (float)deltaTime;
+            carVerticalSpeed -= Gravity * deltaTime;
+            carY += carVerticalSpeed * deltaTime;
 
             // ha leert a foldre, ott marad
             if (carY < 0f)
@@ -288,9 +240,6 @@ namespace GrafikaProjekt
                 carY = 0f;
                 carVerticalSpeed = 0f;
             }
-
-            // a kamera koveti a kisbuszt (az ugrast nem, hogy latszodjon)
-            cameraDescriptor.CarPosition = new Vector3D<float>(carX, 0f, carZ);
         }
 
         private static unsafe void GlWindow_Render(double deltaTime)
@@ -301,7 +250,8 @@ namespace GrafikaProjekt
             SetViewMatrix();
             SetProjectionMatrix();
 
-            SetLightColor(new Vector3(1, 1, 1) * LightIntensity);
+            // feher feny, a csillogas erossegevel
+            SetLightColor(new Vector3(1, 1, 1));
             SetUniform1(Shininess, ShinenessVariableName);
             // a feny felulrol es hatulrol jon, igy az ut teteje is vilagos
             // a kisbusszal egyutt halad, kulonben egy ido utan nagyon hatulrol sutne
@@ -317,26 +267,14 @@ namespace GrafikaProjekt
             // a hazak az ut ket oldalan
             DrawBuildings();
 
-            // a kisbusz a sajat helyen (carX, carY, carZ), a sajat texturajaval
-            // a vezeto szemevel nezetben (1) nem rajzoljuk, mert a kamera benne van
-            if (cameraDescriptor.CameraMode != 1)
-            {
-                // a modell eleje a +z fele nez (a kamera fele), ezert 180 fokkal megforditjuk,
-                // hogy elore, az ut fele (-z) nezzen
-                var deliveryCarModelMatrix = Matrix4X4.CreateRotationY((float)Math.PI) * Matrix4X4.CreateTranslation(carX, carY, carZ);
-                SetModelMatrix(deliveryCarModelMatrix);
-                DrawWithTexture(deliveryCar);
-            }
+            // a jatekos kisbusza
+            DrawDeliveryCar();
 
-            // draw skybox
+            // az egbolt
             DrawSkybox();
 
-            // This is where you'll do all of your ImGUi rendering
-            // Here, we're just showing the ImGui built-in demo window.
-            //ImGuiNET.ImGui.ShowDemoWindow();
-            ImGui.Begin("Beallitasok", ImGuiWindowFlags.AlwaysAutoResize);
-            ImGui.SliderFloat("Fenyerosseg", ref LightIntensity, 0, 1);
-            ImGui.SliderFloat("Shininess", ref Shininess, 0, 100);
+            // az ImGui ablak: az iranyitas es a sebesseg
+            ImGui.Begin("Iranyitas", ImGuiWindowFlags.AlwaysAutoResize);
             ImGui.Text("C: kamera valtas");
             ImGui.Text("Fel/Le nyil: gyorsitas, lassitas");
             ImGui.Text("Bal/Jobb nyil: savvaltas");
@@ -344,7 +282,6 @@ namespace GrafikaProjekt
             ImGui.Text("Sebesseg: " + carSpeed);
             ImGui.End();
 
-            // Make sure ImGui renders too!
             controller.Render();
         }
 
@@ -424,9 +361,24 @@ namespace GrafikaProjekt
             }
         }
 
+        private static unsafe void DrawDeliveryCar()
+        {
+            // a vezeto szemevel nezetben (1) nem rajzoljuk, mert a kamera benne van
+            if (cameraDescriptor.CameraMode != 1)
+            {
+                // a modell eleje a +z fele nez (a kamera fele), ezert 180 fokkal megforditjuk,
+                // hogy elore, az ut fele (-z) nezzen, aztan a helyere (carX, carY, carZ) toljuk
+                var deliveryCarModelMatrix = Matrix4X4.CreateRotationY((float)Math.PI) * Matrix4X4.CreateTranslation(carX, carY, carZ);
+                SetModelMatrix(deliveryCarModelMatrix);
+                DrawWithTexture(deliveryCar);
+            }
+        }
+
         private static unsafe void DrawSkybox()
         {
+            // isSkybox: a shader a legtavolabbra teszi, es feny nelkul, csak a kep szinevel rajzolja
             Gl.Uniform1(Gl.GetUniformLocation(program, "isSkybox"), 1);
+            // az egbolt mindig a kamera korul van, ezert a kamera helyere toljuk
             var skyboxModelMatrix = Matrix4X4.CreateTranslation(cameraDescriptor.Position);
             SetModelMatrix(skyboxModelMatrix);
             int textureLocation = Gl.GetUniformLocation(program, TextureVariableName);
@@ -439,6 +391,75 @@ namespace GrafikaProjekt
             Gl.Uniform1(Gl.GetUniformLocation(program, "isSkybox"), 0);
         }
 
+        private static void GlWindow_Closing()
+        {
+            // bezaraskor felszabaditjuk a GPU-n levo adatokat
+            skybox.Dispose();
+            deliveryCar.Dispose();
+            road.Dispose();
+            laneLine.Dispose();
+            grass.Dispose();
+            foreach (var building in buildings)
+                building.Dispose();
+        }
+
+        // a ket shader beolvasasa, leforditasa es osszekapcsolasa egy programma (a szeminariumbol)
+        private static void SetUpGlProgramAndShaders()
+        {
+            uint vshader = Gl.CreateShader(ShaderType.VertexShader);
+            uint fshader = Gl.CreateShader(ShaderType.FragmentShader);
+
+            // a hatso lapokat nem rajzoljuk ki
+            Gl.Enable(EnableCap.CullFace);
+            Gl.CullFace(TriangleFace.Back);
+
+            var vertexShaderSource = GetEmbeddedResourceString("Shaders.VertexShader.vert");
+            Gl.ShaderSource(vshader, vertexShaderSource);
+            Gl.CompileShader(vshader);
+            Gl.GetShader(vshader, ShaderParameterName.CompileStatus, out int vStatus);
+            if (vStatus != (int)GLEnum.True)
+                throw new Exception("Vertex shader failed to compile: " + Gl.GetShaderInfoLog(vshader));
+
+            var fragmentShaderSource = GetEmbeddedResourceString("Shaders.FragmentShader.frag");
+            Gl.ShaderSource(fshader, fragmentShaderSource);
+            Gl.CompileShader(fshader);
+            Gl.GetShader(fshader, ShaderParameterName.CompileStatus, out int fStatus);
+            if (fStatus != (int)GLEnum.True)
+                throw new Exception("Fragment shader failed to compile: " + Gl.GetShaderInfoLog(fshader));
+
+            program = Gl.CreateProgram();
+            Gl.AttachShader(program, vshader);
+            Gl.AttachShader(program, fshader);
+            Gl.LinkProgram(program);
+
+            Gl.DetachShader(program, vshader);
+            Gl.DetachShader(program, fshader);
+            Gl.DeleteShader(vshader);
+            Gl.DeleteShader(fshader);
+            // az esetleges korabbi OpenGL hibat lekerdezzuk es toroljuk
+            Gl.GetError();
+
+            Gl.GetProgram(program, GLEnum.LinkStatus, out var status);
+            if (status == 0)
+            {
+                Console.WriteLine($"Error linking shader {Gl.GetProgramInfoLog(program)}");
+            }
+        }
+
+        // szoveges fajl (shader) beolvasasa a programba beepitett fajlok kozul
+        private static string GetEmbeddedResourceString(string resourceName)
+        {
+            var resourceFullName = Assembly.GetExecutingAssembly().GetName().Name + "." + resourceName;
+
+            using (var resStream = Assembly.GetExecutingAssembly().GetManifestResourceStream(resourceFullName))
+            using (StreamReader srResStream = new StreamReader(resStream))
+            {
+                var text = srResStream.ReadToEnd();
+                return text;
+            }
+        }
+
+        // a shader valtozoinak (uniformjainak) beallitasa
         private static unsafe void SetLightColor(Vector3 lightColor)
         {
             SetUniform3(lightColor, LightColorVariableName);
@@ -454,35 +475,36 @@ namespace GrafikaProjekt
             SetUniform3(viewPosition, ViewPosVariableName);
         }
 
-        private static unsafe void SetUniform3(Vector3 lightColor, string variabelName)
+        private static unsafe void SetUniform3(Vector3 value, string variableName)
         {
-            int location = Gl.GetUniformLocation(program, variabelName);
+            int location = Gl.GetUniformLocation(program, variableName);
 
             if (location == -1)
             {
-                throw new Exception($"{LightColorVariableName} uniform not found on shader.");
+                throw new Exception($"{variableName} uniform not found on shader.");
             }
 
-            Gl.Uniform3(location, lightColor);
+            Gl.Uniform3(location, value);
             CheckError();
         }
 
-        private static unsafe void SetUniform1(float value, string variabelName)
+        private static unsafe void SetUniform1(float value, string variableName)
         {
-            int location = Gl.GetUniformLocation(program, variabelName);
+            int location = Gl.GetUniformLocation(program, variableName);
 
             if (location == -1)
             {
-                throw new Exception($"{LightColorVariableName} uniform not found on shader.");
+                throw new Exception($"{variableName} uniform not found on shader.");
             }
 
             Gl.Uniform1(location, value);
             CheckError();
         }
 
+        // a modell matrix es a normal matrix atadasa a shadernek
         private static unsafe void SetModelMatrix(Matrix4X4<float> modelMatrix)
         {
-            // set model matrix
+            // modell matrix: hova kerul az objektum (meretezes, forgatas, eltolas)
             int location = Gl.GetUniformLocation(program, ModelMatrixVariableName);
 
             if (location == -1)
@@ -493,7 +515,8 @@ namespace GrafikaProjekt
             Gl.UniformMatrix4(location, 1, false, (float*)&modelMatrix);
             CheckError();
 
-            // set normal matrix
+            // normal matrix: a modell matrix inverzenek transzponaltja, eltolas nelkul,
+            // ezzel forgatjuk a normalisokat, hogy a feny jol essen a feluletre
             var modelMatrixWithoutTranslation = new Matrix4X4<float>(modelMatrix.Row1, modelMatrix.Row2, modelMatrix.Row3, modelMatrix.Row4);
             modelMatrixWithoutTranslation.M41 = 0;
             modelMatrixWithoutTranslation.M42 = 0;
@@ -502,7 +525,6 @@ namespace GrafikaProjekt
             Matrix4X4<float> modelInvers;
             Matrix4X4.Invert<float>(modelMatrixWithoutTranslation, out modelInvers);
             Matrix3X3<float> normalMatrix = new Matrix3X3<float>(Matrix4X4.Transpose(modelInvers));
-
 
             location = Gl.GetUniformLocation(program, NormalMatrixVariableName);
 
@@ -513,9 +535,9 @@ namespace GrafikaProjekt
 
             Gl.UniformMatrix3(location, 1, false, (float*)&normalMatrix);
             CheckError();
-
         }
 
+        // nezeti matrix: honnan (Position) es hova (Target) nez a kamera
         private static unsafe void SetViewMatrix()
         {
             var viewMatrix = Matrix4X4.CreateLookAt(cameraDescriptor.Position, cameraDescriptor.Target, cameraDescriptor.UpVector);
@@ -547,22 +569,12 @@ namespace GrafikaProjekt
             CheckError();
         }
 
+        // ha az OpenGL hibat jelez, kivetelt dobunk, igy rogton kiderul
         public static void CheckError()
         {
             var error = (Silk.NET.OpenGL.ErrorCode)Gl.GetError();
             if (error != ErrorCode.NoError)
                 throw new Exception("GL.GetError() returned " + error.ToString());
-        }
-
-        private static void GlWindow_Closing()
-        {
-            skybox.Dispose();
-            deliveryCar.Dispose();
-            road.Dispose();
-            laneLine.Dispose();
-            grass.Dispose();
-            foreach (var building in buildings)
-                building.Dispose();
         }
     }
 }
