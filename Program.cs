@@ -34,8 +34,26 @@ namespace GrafikaProjekt
         // egy sav szelessege es az ut hossza
         private const float LaneWidth = 3f;
 
-        // az ut nagyon hosszu, hogy ne lassuk a veget, a horizontig tart
-        private const float RoadLength = 1000f;
+        // az ut 1500 hosszu: egy kor (500) es meg amennyit elore latunk (1000)
+        private const float RoadLength = 1500f;
+
+        // egy kor hossza: ennyit kell menni, utana elolrol kezdjuk
+        private const float RoundLength = 500f;
+
+        // a kisbusz helye elore: minel kisebb (negativabb), annal messzebb jutott
+        private static float carZ = 0f;
+
+        // a kisbusz sebessege (egyseg / masodperc), fel/le nyillal valtozik
+        private static float carSpeed = 20f;
+
+        // a kisbusz savja: -1 = bal, 0 = kozepso, 1 = jobb
+        private static int carLane = 0;
+
+        // a kisbusz helye oldalra (x), savvaltaskor ez csuszik at a masik savba
+        private static float carX = 0f;
+
+        // milyen gyorsan csuszik at a masik savba (egyseg / masodperc)
+        private const float LaneChangeSpeed = 15f;
 
         private static IWindow glWindow;
 
@@ -105,6 +123,26 @@ namespace GrafikaProjekt
                 // C: kamera valtas (mogotte, vezeto szemevel, oldalrol)
                 case Key.C:
                     cameraDescriptor.SwitchCamera();
+                    break;
+                // fel nyil: gyorsitas, de legfeljebb 40
+                case Key.Up:
+                    if (carSpeed < 40f)
+                        carSpeed += 5f;
+                    break;
+                // le nyil: lassitas, de legalabb 10
+                case Key.Down:
+                    if (carSpeed > 10f)
+                        carSpeed -= 5f;
+                    break;
+                // bal nyil: egy savval balra, ha meg nem a bal szelso savban van
+                case Key.Left:
+                    if (carLane > -1)
+                        carLane--;
+                    break;
+                // jobb nyil: egy savval jobbra, ha meg nem a jobb szelso savban van
+                case Key.Right:
+                    if (carLane < 1)
+                        carLane++;
                     break;
             }
         }
@@ -210,6 +248,23 @@ namespace GrafikaProjekt
         private static void GlWindow_Update(double deltaTime)
         {
             controller.Update((float)deltaTime);
+
+            // a kisbusz halad elore (-z fele): megtett ut = sebesseg * eltelt ido
+            carZ -= carSpeed * (float)deltaTime;
+
+            // ha elerte a kor veget, elolrol kezdi
+            if (carZ < -RoundLength)
+                carZ = 0f;
+
+            // savvaltas: az x lassan atcsuszik a cel sav kozepere
+            float targetX = carLane * LaneWidth;
+            if (carX < targetX)
+                carX = Math.Min(carX + LaneChangeSpeed * (float)deltaTime, targetX);
+            else if (carX > targetX)
+                carX = Math.Max(carX - LaneChangeSpeed * (float)deltaTime, targetX);
+
+            // a kamera koveti a kisbuszt
+            cameraDescriptor.CarPosition = new Vector3D<float>(carX, 0f, carZ);
         }
 
         private static unsafe void GlWindow_Render(double deltaTime)
@@ -223,7 +278,8 @@ namespace GrafikaProjekt
             SetLightColor(new Vector3(1, 1, 1) * LightIntensity);
             SetUniform1(Shininess, ShinenessVariableName);
             // a feny felulrol es hatulrol jon, igy az ut teteje is vilagos
-            SetLightPosition(new Vector3(0, 100, 100));
+            // a kisbusszal egyutt halad, kulonben egy ido utan nagyon hatulrol sutne
+            SetLightPosition(new Vector3(0, 100, carZ + 100));
             SetViewPosition(new Vector3(cameraDescriptor.Position.X, cameraDescriptor.Position.Y, cameraDescriptor.Position.Z));
 
             // a fu az ut alatt
@@ -235,13 +291,13 @@ namespace GrafikaProjekt
             // a hazak az ut ket oldalan
             DrawBuildings();
 
-            // a kisbusz egyelore kozepen all, a sajat texturajaval
+            // a kisbusz a sajat helyen (carX, carZ), a sajat texturajaval
             // a vezeto szemevel nezetben (1) nem rajzoljuk, mert a kamera benne van
             if (cameraDescriptor.CameraMode != 1)
             {
                 // a modell eleje a +z fele nez (a kamera fele), ezert 180 fokkal megforditjuk,
                 // hogy elore, az ut fele (-z) nezzen
-                var deliveryCarModelMatrix = Matrix4X4.CreateRotationY((float)Math.PI);
+                var deliveryCarModelMatrix = Matrix4X4.CreateRotationY((float)Math.PI) * Matrix4X4.CreateTranslation(carX, 0f, carZ);
                 SetModelMatrix(deliveryCarModelMatrix);
                 DrawWithTexture(deliveryCar);
             }
@@ -256,6 +312,9 @@ namespace GrafikaProjekt
             ImGui.SliderFloat("Fenyerosseg", ref LightIntensity, 0, 1);
             ImGui.SliderFloat("Shininess", ref Shininess, 0, 100);
             ImGui.Text("C: kamera valtas");
+            ImGui.Text("Fel/Le nyil: gyorsitas, lassitas");
+            ImGui.Text("Bal/Jobb nyil: savvaltas");
+            ImGui.Text("Sebesseg: " + carSpeed);
             ImGui.End();
 
             // Make sure ImGui renders too!
@@ -280,7 +339,8 @@ namespace GrafikaProjekt
             // a kockat nagyon szelesre es laposra nyujtjuk, hogy a horizontig erjen
             var grassScale = Matrix4X4.CreateScale(2000f, 0.1f, 2000f);
             // a teteje y = -0.05-nel van, kicsit az ut alatt, igy az ut latszik rajta
-            var grassTranslation = Matrix4X4.CreateTranslation(0f, -0.1f, 0f);
+            // a kisbusszal egyutt mozog, igy sosem erunk a szelere (egyszinu, ezert nem latszik)
+            var grassTranslation = Matrix4X4.CreateTranslation(0f, -0.1f, carZ);
             SetModelMatrix(grassScale * grassTranslation);
             grass.Draw();
         }
