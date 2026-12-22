@@ -55,6 +55,16 @@ namespace GrafikaProjekt
         // milyen gyorsan csuszik at a masik savba (egyseg / masodperc)
         private const float LaneChangeSpeed = 15f;
 
+        // ugras: a kisbusz magassaga (y) es a fuggoleges sebessege
+        private static float carY = 0f;
+
+        private static float carVerticalSpeed = 0f;
+
+        // ekkora sebesseggel ugrik fel, es ennyivel huzza vissza a gravitacio
+        private const float JumpSpeed = 12f;
+
+        private const float Gravity = 30f;
+
         private static IWindow glWindow;
 
         private static GL Gl;
@@ -143,6 +153,11 @@ namespace GrafikaProjekt
                 case Key.Right:
                     if (carLane < 1)
                         carLane++;
+                    break;
+                // space: ugras, de csak ha a foldon van (a levegobol nem lehet ujra)
+                case Key.Space:
+                    if (carY == 0f)
+                        carVerticalSpeed = JumpSpeed;
                     break;
             }
         }
@@ -263,7 +278,18 @@ namespace GrafikaProjekt
             else if (carX > targetX)
                 carX = Math.Max(carX - LaneChangeSpeed * (float)deltaTime, targetX);
 
-            // a kamera koveti a kisbuszt
+            // ugras: felfele megy, a gravitacio lassitja, aztan visszahuzza
+            carVerticalSpeed -= Gravity * (float)deltaTime;
+            carY += carVerticalSpeed * (float)deltaTime;
+
+            // ha leert a foldre, ott marad
+            if (carY < 0f)
+            {
+                carY = 0f;
+                carVerticalSpeed = 0f;
+            }
+
+            // a kamera koveti a kisbuszt (az ugrast nem, hogy latszodjon)
             cameraDescriptor.CarPosition = new Vector3D<float>(carX, 0f, carZ);
         }
 
@@ -291,13 +317,13 @@ namespace GrafikaProjekt
             // a hazak az ut ket oldalan
             DrawBuildings();
 
-            // a kisbusz a sajat helyen (carX, carZ), a sajat texturajaval
+            // a kisbusz a sajat helyen (carX, carY, carZ), a sajat texturajaval
             // a vezeto szemevel nezetben (1) nem rajzoljuk, mert a kamera benne van
             if (cameraDescriptor.CameraMode != 1)
             {
                 // a modell eleje a +z fele nez (a kamera fele), ezert 180 fokkal megforditjuk,
                 // hogy elore, az ut fele (-z) nezzen
-                var deliveryCarModelMatrix = Matrix4X4.CreateRotationY((float)Math.PI) * Matrix4X4.CreateTranslation(carX, 0f, carZ);
+                var deliveryCarModelMatrix = Matrix4X4.CreateRotationY((float)Math.PI) * Matrix4X4.CreateTranslation(carX, carY, carZ);
                 SetModelMatrix(deliveryCarModelMatrix);
                 DrawWithTexture(deliveryCar);
             }
@@ -314,6 +340,7 @@ namespace GrafikaProjekt
             ImGui.Text("C: kamera valtas");
             ImGui.Text("Fel/Le nyil: gyorsitas, lassitas");
             ImGui.Text("Bal/Jobb nyil: savvaltas");
+            ImGui.Text("Space: ugras");
             ImGui.Text("Sebesseg: " + carSpeed);
             ImGui.End();
 
