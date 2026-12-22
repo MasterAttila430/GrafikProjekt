@@ -1,23 +1,22 @@
 ﻿using Silk.NET.Maths;
-using System;
-using System.Collections.Generic;
-using System.Text;
 
 namespace GrafikaProjekt
 {
     internal class CameraDescriptor
     {
-        // messzebbrol indul, hogy latszodjon az ut
-        public double DistanceToOrigin { get; private set; } = 12;
+        // a harom kamera: 0 = a kisbusz mogott, 1 = a vezeto szemevel, 2 = oldalrol
+        public int CameraMode { get; private set; } = 0;
 
-        public double AngleToZYPlane { get; private set; } = 0;
+        // a kisbusz helye, a kamera ehhez kepest all
+        public Vector3D<float> CarPosition { get; set; } = Vector3D<float>.Zero;
 
-        // 15 fokkal felulrol nez le
-        public double AngleToZXPlane { get; private set; } = Math.PI / 180 * 15;
-
-        const double DistanceScaleFactor = 1.1;
-
-        const double AngleChangeStepSize = Math.PI / 180 * 5;
+        // C gomb: a kovetkezo kamera, a harmadik utan ujra az elso
+        public void SwitchCamera()
+        {
+            CameraMode = CameraMode + 1;
+            if (CameraMode > 2)
+                CameraMode = 0;
+        }
 
         /// <summary>
         /// Gets the position of the camera.
@@ -26,18 +25,21 @@ namespace GrafikaProjekt
         {
             get
             {
-                return GetPointFromAngles(DistanceToOrigin, AngleToZYPlane, AngleToZXPlane);
-            }
-        }
-
-        /// <summary>
-        /// Gets the up vector of the camera.
-        /// </summary>
-        public Vector3D<float> UpVector
-        {
-            get
-            {
-                return Vector3D.Normalize(GetPointFromAngles(DistanceToOrigin, AngleToZYPlane, AngleToZXPlane + Math.PI / 2));
+                if (CameraMode == 0)
+                {
+                    // mogotte: 7 egyseggel hatrebb es 3-mal feljebb
+                    return CarPosition + new Vector3D<float>(0f, 3f, 7f);
+                }
+                else if (CameraMode == 1)
+                {
+                    // a vezeto szemevel: a kisbusz elejen, fejmagassagban
+                    return CarPosition + new Vector3D<float>(0f, 1.3f, -1.0f);
+                }
+                else
+                {
+                    // oldalrol: az ut jobb oldalan, kicsit feljebb
+                    return CarPosition + new Vector3D<float>(10f, 3f, 0f);
+                }
             }
         }
 
@@ -48,49 +50,34 @@ namespace GrafikaProjekt
         {
             get
             {
-                // For the moment the camera is always pointed at the origin.
-                return Vector3D<float>.Zero;
+                if (CameraMode == 0)
+                {
+                    // a kisbusz ele, az utra nez
+                    return CarPosition + new Vector3D<float>(0f, 1f, -5f);
+                }
+                else if (CameraMode == 1)
+                {
+                    // egyenesen elore nez
+                    return CarPosition + new Vector3D<float>(0f, 1.3f, -10f);
+                }
+                else
+                {
+                    // a kisbuszra nez
+                    return CarPosition + new Vector3D<float>(0f, 1f, 0f);
+                }
             }
         }
 
-        public void IncreaseZXAngle()
+        /// <summary>
+        /// Gets the up vector of the camera.
+        /// </summary>
+        public Vector3D<float> UpVector
         {
-            AngleToZXPlane += AngleChangeStepSize;
-        }
-
-        public void DecreaseZXAngle()
-        {
-            AngleToZXPlane -= AngleChangeStepSize;
-        }
-
-        public void IncreaseZYAngle()
-        {
-            AngleToZYPlane += AngleChangeStepSize;
-
-        }
-
-        public void DecreaseZYAngle()
-        {
-            AngleToZYPlane -= AngleChangeStepSize;
-        }
-
-        public void IncreaseDistance()
-        {
-            DistanceToOrigin = DistanceToOrigin * DistanceScaleFactor;
-        }
-
-        public void DecreaseDistance()
-        {
-            DistanceToOrigin = DistanceToOrigin / DistanceScaleFactor;
-        }
-
-        private static Vector3D<float> GetPointFromAngles(double distanceToOrigin, double angleToMinZYPlane, double angleToMinZXPlane)
-        {
-            var x = distanceToOrigin * Math.Cos(angleToMinZXPlane) * Math.Sin(angleToMinZYPlane);
-            var z = distanceToOrigin * Math.Cos(angleToMinZXPlane) * Math.Cos(angleToMinZYPlane);
-            var y = distanceToOrigin * Math.Sin(angleToMinZXPlane);
-
-            return new Vector3D<float>((float)x, (float)y, (float)z);
+            get
+            {
+                // a felfele irany mindig az y tengely
+                return new Vector3D<float>(0f, 1f, 0f);
+            }
         }
     }
 }

@@ -95,24 +95,9 @@ namespace GrafikaProjekt
         {
             switch (key)
             {
-                case Key.Left:
-                    cameraDescriptor.DecreaseZYAngle();
-                    break;
-                    ;
-                case Key.Right:
-                    cameraDescriptor.IncreaseZYAngle();
-                    break;
-                case Key.Down:
-                    cameraDescriptor.IncreaseDistance();
-                    break;
-                case Key.Up:
-                    cameraDescriptor.DecreaseDistance();
-                    break;
-                case Key.U:
-                    cameraDescriptor.IncreaseZXAngle();
-                    break;
-                case Key.D:
-                    cameraDescriptor.DecreaseZXAngle();
+                // C: kamera valtas (mogotte, vezeto szemevel, oldalrol)
+                case Key.C:
+                    cameraDescriptor.SwitchCamera();
                     break;
             }
         }
@@ -227,9 +212,15 @@ namespace GrafikaProjekt
             DrawRoad();
 
             // a kisbusz egyelore kozepen all, a sajat texturajaval
-            var deliveryCarModelMatrix = Matrix4X4<float>.Identity;
-            SetModelMatrix(deliveryCarModelMatrix);
-            DrawWithTexture(deliveryCar);
+            // a vezeto szemevel nezetben (1) nem rajzoljuk, mert a kamera benne van
+            if (cameraDescriptor.CameraMode != 1)
+            {
+                // a modell eleje a +z fele nez (a kamera fele), ezert 180 fokkal megforditjuk,
+                // hogy elore, az ut fele (-z) nezzen
+                var deliveryCarModelMatrix = Matrix4X4.CreateRotationY((float)Math.PI);
+                SetModelMatrix(deliveryCarModelMatrix);
+                DrawWithTexture(deliveryCar);
+            }
 
             // draw skybox
             DrawSkybox();
@@ -240,6 +231,7 @@ namespace GrafikaProjekt
             ImGui.Begin("Beallitasok", ImGuiWindowFlags.AlwaysAutoResize);
             ImGui.SliderFloat("Fenyerosseg", ref LightIntensity, 0, 1);
             ImGui.SliderFloat("Shininess", ref Shininess, 0, 100);
+            ImGui.Text("C: kamera valtas");
             ImGui.End();
 
             // Make sure ImGui renders too!
@@ -392,7 +384,9 @@ namespace GrafikaProjekt
 
         private static unsafe void SetProjectionMatrix()
         {
-            var projectionMatrix = Matrix4X4.CreatePerspectiveFieldOfView<float>((float)(Math.PI / 2), 1024f / 768f, 0.1f, 100);
+            // 60 fokos latoszog, az ablak aranyaval, hogy ne nyuljon szet a kep
+            float aspectRatio = (float)glWindow.Size.X / glWindow.Size.Y;
+            var projectionMatrix = Matrix4X4.CreatePerspectiveFieldOfView<float>((float)(Math.PI / 3), aspectRatio, 0.1f, 100);
             int location = Gl.GetUniformLocation(program, ProjectionMatrixVariableName);
 
             if (location == -1)
