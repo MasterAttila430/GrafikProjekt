@@ -188,7 +188,8 @@ namespace GrafikaProjekt
             return CreateGlObjectFromDescriptions(Gl, vertexArray, colorArray, indexArray, skyboxImageResult);
         }
 
-        private static unsafe ImageResult ReadTextureImage(string textureName)
+        // kep beolvasasa a Resources mappabol (a skybox es az autok texturaja)
+        internal static unsafe ImageResult ReadTextureImage(string textureName)
         {
             ImageResult result;
 

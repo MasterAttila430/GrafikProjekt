@@ -10,6 +10,9 @@ uniform sampler2D uTexture;
 
 uniform bool isSkybox;
 
+// igaz, ha az objektumnak van texturaja (pl. a kisbusz)
+uniform bool hasTexture;
+
 in vec4 outCol;
 in vec3 outNormal;
 in vec3 outFragPosition;
@@ -38,7 +41,12 @@ void main()
         float spec = pow(max(dot(viewDir, reflectDir), 0.0), uShininess);
         vec3 specularLight = specularStrength * spec * uLightColor * max(0, dot(viewDir, norm))/dot(viewDir, norm);
 
-        vec3 result  = (ambientLight+diffuseLight+specularLight)*(outCol.rgb);
+        // a felulet szine: a texturabol, ha van, kulonben a csucs szine
+        vec3 baseColor = outCol.rgb;
+        if (hasTexture)
+            baseColor = texture(uTexture, outTexture).rgb;
+
+        vec3 result  = (ambientLight+diffuseLight+specularLight)*baseColor;
 
         FragColor = vec4(result, outCol.a);
     }

@@ -134,9 +134,9 @@ namespace GrafikaProjekt
 
             skybox = GlObject.CreateSkyBox(Gl);
 
-            // a futar kisbusz betoltese obj fajlbol, narancssarga szinnel
+            // a futar kisbusz betoltese obj fajlbol, a Kenney texturaval (colormap.png)
             float[] deliveryCarColor = [1.0f, 0.5f, 0.1f, 1.0f];
-            deliveryCar = ObjectResourceReader.CreateObjectFromResource(Gl, "delivery.obj", deliveryCarColor);
+            deliveryCar = ObjectResourceReader.CreateObjectFromResource(Gl, "delivery.obj", deliveryCarColor, "colormap.png");
 
             // az ut szurke, a csikok feherek
             float[] roadColor = [0.3f, 0.3f, 0.3f, 1.0f];
@@ -226,10 +226,10 @@ namespace GrafikaProjekt
             // az ut a 3 savval
             DrawRoad();
 
-            // a kisbusz egyelore kozepen all
+            // a kisbusz egyelore kozepen all, a sajat texturajaval
             var deliveryCarModelMatrix = Matrix4X4<float>.Identity;
             SetModelMatrix(deliveryCarModelMatrix);
-            deliveryCar.Draw();
+            DrawWithTexture(deliveryCar);
 
             // draw skybox
             DrawSkybox();
@@ -244,6 +244,19 @@ namespace GrafikaProjekt
 
             // Make sure ImGui renders too!
             controller.Render();
+        }
+
+        // texturas objektum rajzolasa: bekotjuk a kepet, es szolunk a shadernek
+        private static unsafe void DrawWithTexture(GlObject glObject)
+        {
+            Gl.Uniform1(Gl.GetUniformLocation(program, "hasTexture"), 1);
+            Gl.ActiveTexture(TextureUnit.Texture0);
+            Gl.BindTexture(TextureTarget.Texture2D, glObject.texture.Value);
+
+            glObject.Draw();
+
+            Gl.BindTexture(TextureTarget.Texture2D, 0);
+            Gl.Uniform1(Gl.GetUniformLocation(program, "hasTexture"), 0);
         }
 
         private static unsafe void DrawRoad()
