@@ -56,6 +56,9 @@ namespace GrafikaProjekt
                             float[] texCoord = new float[2];
                             for (int i = 0; i < texCoord.Length; ++i)
                                 texCoord[i] = float.Parse(lineData[i], CultureInfo.InvariantCulture);
+                            // az obj fajlban a v = 0 a kep alja, a betoltott kepnel viszont a teteje,
+                            // ezert megforditjuk, kulonben rossz szineket kapnank
+                            texCoord[1] = 1 - texCoord[1];
                             objTexCoords.Add(texCoord);
                             break;
                         case "f":
