@@ -12,6 +12,10 @@
     <None Remove="Resources\skybox.png" />
     <None Remove="Resources\delivery.obj" />
     <None Remove="Resources\colormap.png" />
+    <None Remove="Resources\city-colormap.png" />
+    <None Remove="Resources\building-g.obj" />
+    <None Remove="Resources\building-l.obj" />
+    <None Remove="Resources\building-skyscraper-a.obj" />
     <None Remove="Shaders\FragmentShader.frag" />
     <None Remove="Shaders\VertexShader.vert" />
   </ItemGroup>
@@ -20,6 +24,10 @@
     <EmbeddedResource Include="Resources\skybox.png" />
     <EmbeddedResource Include="Resources\delivery.obj" />
     <EmbeddedResource Include="Resources\colormap.png" />
+    <EmbeddedResource Include="Resources\city-colormap.png" />
+    <EmbeddedResource Include="Resources\building-g.obj" />
+    <EmbeddedResource Include="Resources\building-l.obj" />
+    <EmbeddedResource Include="Resources\building-skyscraper-a.obj" />
     <EmbeddedResource Include="Shaders\FragmentShader.frag" />
     <EmbeddedResource Include="Shaders\VertexShader.vert" />
   </ItemGroup>

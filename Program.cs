@@ -28,6 +28,9 @@ namespace GrafikaProjekt
         // a fu: egy nagy, lapos zold kocka az ut alatt
         private static GlObject grass;
 
+        // a hazak az ut ket oldalan: 3 fele epulet a Kenney City Kit-bol
+        private static GlObject[] buildings;
+
         // egy sav szelessege es az ut hossza
         private const float LaneWidth = 3f;
 
@@ -138,6 +141,13 @@ namespace GrafikaProjekt
             float[] grassColor = [0.4f, 0.75f, 0.35f, 1.0f];
             grass = GlObject.CreateCube(Gl, grassColor);
 
+            // a hazak betoltese, a varosi csomag sajat texturajaval (city-colormap.png)
+            float[] buildingColor = [0.8f, 0.8f, 0.8f, 1.0f];
+            buildings = new GlObject[3];
+            buildings[0] = ObjectResourceReader.CreateObjectFromResource(Gl, "building-g.obj", buildingColor, "city-colormap.png");
+            buildings[1] = ObjectResourceReader.CreateObjectFromResource(Gl, "building-l.obj", buildingColor, "city-colormap.png");
+            buildings[2] = ObjectResourceReader.CreateObjectFromResource(Gl, "building-skyscraper-a.obj", buildingColor, "city-colormap.png");
+
             Gl.ClearColor(System.Drawing.Color.White);
 
             Gl.Enable(EnableCap.DepthTest);
@@ -222,6 +232,9 @@ namespace GrafikaProjekt
             // az ut a 3 savval
             DrawRoad();
 
+            // a hazak az ut ket oldalan
+            DrawBuildings();
+
             // a kisbusz egyelore kozepen all, a sajat texturajaval
             // a vezeto szemevel nezetben (1) nem rajzoljuk, mert a kamera benne van
             if (cameraDescriptor.CameraMode != 1)
@@ -295,6 +308,32 @@ namespace GrafikaProjekt
                 var rightLine = Matrix4X4.CreateScale(0.15f, 0.02f, 2f) * Matrix4X4.CreateTranslation(LaneWidth / 2, 0.01f, z);
                 SetModelMatrix(rightLine);
                 laneLine.Draw();
+            }
+        }
+
+        private static unsafe void DrawBuildings()
+        {
+            // a hazak 5-szor nagyobbak, mint a modell, hogy illjenek a kisbuszhoz
+            var buildingScale = Matrix4X4.CreateScale(5f, 5f, 5f);
+            // a hazak bejarata a -z fele nez, ezert 90 fokkal elforgatjuk oket, hogy az ut fele nezzenek
+            var leftRotation = Matrix4X4.CreateRotationY(-(float)Math.PI / 2);
+            var rightRotation = Matrix4X4.CreateRotationY((float)Math.PI / 2);
+
+            // 12 egysegenkent egy-egy haz mindket oldalon, az ut teljes hosszan
+            int i = 0;
+            for (float z = 50f; z > -RoadLength + 50f; z -= 12f)
+            {
+                // bal oldali haz, a 3 fele haz sorban valtakozik
+                var leftBuilding = buildingScale * leftRotation * Matrix4X4.CreateTranslation(-18f, 0f, z);
+                SetModelMatrix(leftBuilding);
+                DrawWithTexture(buildings[i % 3]);
+
+                // jobb oldali haz, eggyel elcsusztatva, hogy ne ugyanaz alljon szemben
+                var rightBuilding = buildingScale * rightRotation * Matrix4X4.CreateTranslation(18f, 0f, z);
+                SetModelMatrix(rightBuilding);
+                DrawWithTexture(buildings[(i + 1) % 3]);
+
+                i++;
             }
         }
 
@@ -435,6 +474,8 @@ namespace GrafikaProjekt
             road.Dispose();
             laneLine.Dispose();
             grass.Dispose();
+            foreach (var building in buildings)
+                building.Dispose();
         }
     }
 }
