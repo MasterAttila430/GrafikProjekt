@@ -3,6 +3,7 @@ Grafika onallo projekt - Sietos Futar: savvaltos autos jatek (C#, Silk.NET, Open
 
 ## A jatek
 - a futar kisbusz egy harom savos uton halad, szembol autok jonnek
+- ha egy szembejovo auto utoleri az elotte haladot, lelassit, hogy ne utkozzenek ossze
 - 3 kor: 15, 20, majd 30 autot kell kikerulni, koronkent gyorsabb a jatek
 - 3 elet, minden utkozes elvesz egyet; a 3. kor utan gyozelem
 

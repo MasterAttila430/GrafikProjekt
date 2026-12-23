@@ -49,7 +49,7 @@ namespace GrafikaProjekt
         private static float carZ = 0f;
 
         // a kisbusz sebessege (egyseg / masodperc): nem lehet valtoztatni, koronkent no
-        private static float carSpeed = 35f;
+        private static float carSpeed = 40f;
 
         // a kisbusz savja: -1 = bal, 0 = kozepso, 1 = jobb
         private static int carLane = 0;
@@ -58,7 +58,7 @@ namespace GrafikaProjekt
         private static float carX = 0f;
 
         // milyen gyorsan csuszik at a masik savba (egyseg / masodperc)
-        private const float LaneChangeSpeed = 15f;
+        private const float LaneChangeSpeed = 20f;
 
         // ugras: a kisbusz magassaga (y) es a fuggoleges sebessege
         private static float carY = 0f;
@@ -75,7 +75,10 @@ namespace GrafikaProjekt
 
         private const int OncomingCarCount = 14;
 
-        // veletlenszamok a szembejovo autokhoz (modell, sav, tavolsag)
+        // a szembejovo autok ennyivel gyorsabbak minden uj korben
+        private const float OncomingSpeedUpPerRound = 6f;
+
+        // veletlenszamok a szembejovo autokhoz (modell, sav, sebesseg, tavolsag)
         private static Random random = new Random();
 
         // a jatekos eletei, minden utkozes elvesz egyet
@@ -90,8 +93,8 @@ namespace GrafikaProjekt
         // koronkent ennyi autot kell kikerulni: az 1. korben 15, a 2.-ban 20, a 3.-ban 30
         private static int[] carsToPassPerRound = { 15, 20, 30 };
 
-        // a kisbusz sebessege koronkent: 35, 40, 50
-        private static float[] speedPerRound = { 35f, 40f, 50f };
+        // a kisbusz sebessege koronkent: 40, 50, 60
+        private static float[] speedPerRound = { 40f, 50f, 60f };
 
         // ebben a korben eddig kikerult autok
         private static int passedCars = 0;
@@ -301,6 +304,9 @@ namespace GrafikaProjekt
             // a szembejovo autok mozgatasa
             MoveOncomingCars((float)deltaTime);
 
+            // ha egy szembejovo auto utoleri az elotte haladot, lelassit
+            SlowDownBehindCars();
+
             // utkozes a szembejovo autokkal
             CheckCollisions();
 
@@ -365,17 +371,15 @@ namespace GrafikaProjekt
             }
         }
 
-        // az autot elore rakja: veletlen modell es sav, a sebesseget a sav adja meg
+        // az autot elore rakja: veletlen modell, sav es sebesseg
         private static void PlaceCarAhead(OncomingCar car)
         {
             // random.Next(a, b): egesz szam a-tol b-1-ig
             car.ModelIndex = random.Next(0, 4);
             car.Lane = random.Next(-1, 2);
 
-            // minden savnak sajat sebessege van (10, 14, 18), igy egy savban
-            // egyik auto sem eri utol a masikat, nem csusznak egymasba
-            // minden uj korben 4-gyel gyorsabbak
-            car.Speed = 14f + car.Lane * 4f + (round - 1) * 4f;
+            // veletlen sebesseg 14-23 kozott, es minden uj korben gyorsabbak
+            car.Speed = random.Next(14, 24) + (round - 1) * OncomingSpeedUpPerRound;
 
             // a legtavolabbi auto moge kerul, 10-29 egyseggel, igy nem lesz egymason ket auto
             // (de legalabb 200 egyseggel elottunk, hogy messze tunjon fel)
@@ -386,6 +390,26 @@ namespace GrafikaProjekt
                     farthestZ = other.Z;
             }
             car.Z = farthestZ - 10f - random.Next(0, 20);
+        }
+
+        // ha egy auto a sajat savjaban utoleri az elotte halado autot, lelassit
+        // annak a sebessegere, igy nem utkoznek ossze (ez a szembejovo autok egymas kozti interakcioja)
+        private static void SlowDownBehindCars()
+        {
+            foreach (var car in oncomingCars)
+            {
+                foreach (var other in oncomingCars)
+                {
+                    // az other ugyanabban a savban halad, elotte van (nagyobb a z-je, kozelebb hozzank),
+                    // es 8 egysegnel kozelebb er hozza
+                    if (other != car && other.Lane == car.Lane && other.Z > car.Z && other.Z - car.Z < 8f)
+                    {
+                        // ha gyorsabb, mint az elotte halado, lelassit ugyanakkorara
+                        if (car.Speed > other.Speed)
+                            car.Speed = other.Speed;
+                    }
+                }
+            }
         }
 
         private static void CheckRoundEnd()
@@ -403,12 +427,12 @@ namespace GrafikaProjekt
                 else
                 {
                     // kovetkezo kor: ujra 0-rol szamoljuk a kikerult autokat,
-                    // a kisbusz az uj kor sebessegevel megy, a szembejovo autok 4-gyel gyorsabbak
+                    // a kisbusz az uj kor sebessegevel megy, a szembejovo autok is gyorsabbak
                     round++;
                     passedCars = 0;
                     carSpeed = speedPerRound[round - 1];
                     foreach (var car in oncomingCars)
-                        car.Speed += 4f;
+                        car.Speed += OncomingSpeedUpPerRound;
                 }
             }
         }
