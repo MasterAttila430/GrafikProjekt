@@ -22,8 +22,11 @@ namespace GrafikaProjekt
         // a fu: egy nagy, lapos zold kocka az ut alatt
         private static GlObject grass;
 
-        // a hazak az ut ket oldalan: 3 fele epulet a Kenney City Kit-bol
+        // a hazak az ut ket oldalan: 6 fele epulet a Kenney City Kit-bol
         private static GlObject[] buildings;
+
+        // fa az ut es a hazak kozott (Kenney City Kit Suburban)
+        private static GlObject tree;
 
         // a szembejovo autok modelljei: sedan, taxi, suv, rendor traktor
         private static GlObject[] carModels;
@@ -38,7 +41,7 @@ namespace GrafikaProjekt
         private const float RoadLength = 1500f;
 
         // ennyi ut utan a kisbusz visszaugrik az ut elejere, az autokkal egyutt
-        // 504 = 14 * 36, es a hazak (3 fele haz * 12) es a csikok (6) is ennyi utan
+        // 504 = 7 * 72, es a hazak (6 fele haz * 12 = 72) es a csikok (6) is ennyi utan
         // ismetlodnek, ezert az ugras nem latszik
         private const float RoadLoopLength = 504f;
 
@@ -167,9 +170,12 @@ namespace GrafikaProjekt
 
             skybox = GlObject.CreateSkyBox(Gl);
 
+            // a texturas modellek szine nem szamit (a szin a texturabol jon),
+            // ezert mindegyik ugyanazt a feher szint kapja
+            float[] textureModelColor = [1.0f, 1.0f, 1.0f, 1.0f];
+
             // a futar kisbusz betoltese obj fajlbol, a Kenney texturaval (colormap.png)
-            float[] deliveryCarColor = [1.0f, 0.5f, 0.1f, 1.0f];
-            deliveryCar = ObjectResourceReader.CreateObjectFromResource(Gl, "delivery.obj", deliveryCarColor, "colormap.png");
+            deliveryCar = ObjectResourceReader.CreateObjectFromResource(Gl, "delivery.obj", textureModelColor, "colormap.png");
 
             // az ut szurke, a csikok feherek
             float[] roadColor = [0.3f, 0.3f, 0.3f, 1.0f];
@@ -183,19 +189,23 @@ namespace GrafikaProjekt
             grass = GlObject.CreateCube(Gl, grassColor);
 
             // a hazak betoltese, a varosi csomag sajat texturajaval (city-colormap.png)
-            float[] buildingColor = [0.8f, 0.8f, 0.8f, 1.0f];
-            buildings = new GlObject[3];
-            buildings[0] = ObjectResourceReader.CreateObjectFromResource(Gl, "building-g.obj", buildingColor, "city-colormap.png");
-            buildings[1] = ObjectResourceReader.CreateObjectFromResource(Gl, "building-l.obj", buildingColor, "city-colormap.png");
-            buildings[2] = ObjectResourceReader.CreateObjectFromResource(Gl, "building-skyscraper-a.obj", buildingColor, "city-colormap.png");
+            buildings = new GlObject[6];
+            buildings[0] = ObjectResourceReader.CreateObjectFromResource(Gl, "building-a.obj", textureModelColor, "city-colormap.png");
+            buildings[1] = ObjectResourceReader.CreateObjectFromResource(Gl, "building-g.obj", textureModelColor, "city-colormap.png");
+            buildings[2] = ObjectResourceReader.CreateObjectFromResource(Gl, "building-skyscraper-a.obj", textureModelColor, "city-colormap.png");
+            buildings[3] = ObjectResourceReader.CreateObjectFromResource(Gl, "building-i.obj", textureModelColor, "city-colormap.png");
+            buildings[4] = ObjectResourceReader.CreateObjectFromResource(Gl, "building-l.obj", textureModelColor, "city-colormap.png");
+            buildings[5] = ObjectResourceReader.CreateObjectFromResource(Gl, "building-skyscraper-c.obj", textureModelColor, "city-colormap.png");
+
+            // a fa, a kertvarosi csomag sajat texturajaval (suburban-colormap.png)
+            tree = ObjectResourceReader.CreateObjectFromResource(Gl, "tree-large.obj", textureModelColor, "suburban-colormap.png");
 
             // a szembejovo autok modelljei, ugyanazzal a texturaval, mint a kisbusz
-            float[] carColor = [0.8f, 0.8f, 0.8f, 1.0f];
             carModels = new GlObject[4];
-            carModels[0] = ObjectResourceReader.CreateObjectFromResource(Gl, "sedan.obj", carColor, "colormap.png");
-            carModels[1] = ObjectResourceReader.CreateObjectFromResource(Gl, "taxi.obj", carColor, "colormap.png");
-            carModels[2] = ObjectResourceReader.CreateObjectFromResource(Gl, "suv.obj", carColor, "colormap.png");
-            carModels[3] = ObjectResourceReader.CreateObjectFromResource(Gl, "tractor-police.obj", carColor, "colormap.png");
+            carModels[0] = ObjectResourceReader.CreateObjectFromResource(Gl, "sedan.obj", textureModelColor, "colormap.png");
+            carModels[1] = ObjectResourceReader.CreateObjectFromResource(Gl, "taxi.obj", textureModelColor, "colormap.png");
+            carModels[2] = ObjectResourceReader.CreateObjectFromResource(Gl, "suv.obj", textureModelColor, "colormap.png");
+            carModels[3] = ObjectResourceReader.CreateObjectFromResource(Gl, "tractor-police.obj", textureModelColor, "colormap.png");
 
             // a jatek inditasa: kezdoertekek es a szembejovo autok
             StartGame();
@@ -451,7 +461,7 @@ namespace GrafikaProjekt
             // az ut a 3 savval
             DrawRoad();
 
-            // a hazak az ut ket oldalan
+            // a hazak es a fak az ut ket oldalan
             DrawBuildings();
 
             // a szembejovo autok
@@ -495,9 +505,11 @@ namespace GrafikaProjekt
             controller.Render();
         }
 
-        // texturas objektum rajzolasa: bekotjuk a kepet, es szolunk a shadernek
-        private static unsafe void DrawWithTexture(GlObject glObject)
+        // texturas objektum rajzolasa a megadott helyre (modell matrix):
+        // atadjuk a matrixot, bekotjuk a kepet, es szolunk a shadernek
+        private static unsafe void DrawWithTexture(GlObject glObject, Matrix4X4<float> modelMatrix)
         {
+            SetModelMatrix(modelMatrix);
             Gl.Uniform1(Gl.GetUniformLocation(program, "hasTexture"), 1);
             Gl.ActiveTexture(TextureUnit.Texture0);
             Gl.BindTexture(TextureTarget.Texture2D, glObject.texture.Value);
@@ -533,15 +545,20 @@ namespace GrafikaProjekt
             // szaggatott csikok a savok kozott: 2 egyseg csik, utana 4 egyseg hely
             for (float z = 50f; z > -RoadLength + 50f; z -= 6f)
             {
-                // bal csik: a bal es a kozepso sav kozott
-                var leftLine = Matrix4X4.CreateScale(0.15f, 0.02f, 2f) * Matrix4X4.CreateTranslation(-LaneWidth / 2, 0.01f, z);
-                SetModelMatrix(leftLine);
-                laneLine.Draw();
+                // csak a kisbusz kozeleben rajzoljuk ki (elotte 300 egysegig),
+                // a tavoli csikok ugysem latszanak, igy kevesebbet kell rajzolni
+                if (z < carZ + 30f && z > carZ - 300f)
+                {
+                    // bal csik: a bal es a kozepso sav kozott
+                    var leftLine = Matrix4X4.CreateScale(0.15f, 0.02f, 2f) * Matrix4X4.CreateTranslation(-LaneWidth / 2, 0.01f, z);
+                    SetModelMatrix(leftLine);
+                    laneLine.Draw();
 
-                // jobb csik: a kozepso es a jobb sav kozott
-                var rightLine = Matrix4X4.CreateScale(0.15f, 0.02f, 2f) * Matrix4X4.CreateTranslation(LaneWidth / 2, 0.01f, z);
-                SetModelMatrix(rightLine);
-                laneLine.Draw();
+                    // jobb csik: a kozepso es a jobb sav kozott
+                    var rightLine = Matrix4X4.CreateScale(0.15f, 0.02f, 2f) * Matrix4X4.CreateTranslation(LaneWidth / 2, 0.01f, z);
+                    SetModelMatrix(rightLine);
+                    laneLine.Draw();
+                }
             }
         }
 
@@ -557,16 +574,27 @@ namespace GrafikaProjekt
             int i = 0;
             for (float z = 50f; z > -RoadLength + 50f; z -= 12f)
             {
-                // bal oldali haz, a 3 fele haz sorban valtakozik
-                var leftBuilding = buildingScale * leftRotation * Matrix4X4.CreateTranslation(-18f, 0f, z);
-                SetModelMatrix(leftBuilding);
-                DrawWithTexture(buildings[i % 3]);
+                // csak a kisbusz kozeleben rajzolunk (mogotte 30, elotte 800 egysegig),
+                // a tobbi ugysem latszik, igy sokkal kevesebbet kell rajzolni
+                if (z < carZ + 30f && z > carZ - 800f)
+                {
+                    // bal oldali haz, a 6 fele haz sorban valtakozik
+                    var leftBuilding = buildingScale * leftRotation * Matrix4X4.CreateTranslation(-18f, 0f, z);
+                    DrawWithTexture(buildings[i % 6], leftBuilding);
 
-                // jobb oldali haz, eggyel elcsusztatva, hogy ne ugyanaz alljon szemben
-                var rightBuilding = buildingScale * rightRotation * Matrix4X4.CreateTranslation(18f, 0f, z);
-                SetModelMatrix(rightBuilding);
-                DrawWithTexture(buildings[(i + 1) % 3]);
+                    // jobb oldali haz, harommal elcsusztatva, hogy ne ugyanaz alljon szemben
+                    var rightBuilding = buildingScale * rightRotation * Matrix4X4.CreateTranslation(18f, 0f, z);
+                    DrawWithTexture(buildings[(i + 3) % 6], rightBuilding);
 
+                    // egy-egy fa mindket oldalon az ut es a hazak kozott, ket haz kozott feluton
+                    var leftTree = Matrix4X4.CreateScale(6f, 6f, 6f) * Matrix4X4.CreateTranslation(-9f, 0f, z - 6f);
+                    DrawWithTexture(tree, leftTree);
+
+                    var rightTree = Matrix4X4.CreateScale(6f, 6f, 6f) * Matrix4X4.CreateTranslation(9f, 0f, z - 6f);
+                    DrawWithTexture(tree, rightTree);
+                }
+
+                // az i akkor is no, ha nem rajzoltunk, igy minden helyen mindig ugyanaz a haz all
                 i++;
             }
         }
@@ -577,8 +605,7 @@ namespace GrafikaProjekt
             {
                 // a modell eleje a +z fele nez, az pont felenk, ezert nem kell forgatni
                 var carModelMatrix = Matrix4X4.CreateTranslation(car.Lane * LaneWidth, 0f, car.Z);
-                SetModelMatrix(carModelMatrix);
-                DrawWithTexture(carModels[car.ModelIndex]);
+                DrawWithTexture(carModels[car.ModelIndex], carModelMatrix);
             }
         }
 
@@ -590,8 +617,7 @@ namespace GrafikaProjekt
                 // a modell eleje a +z fele nez (a kamera fele), ezert 180 fokkal megforditjuk,
                 // hogy elore, az ut fele (-z) nezzen, aztan a helyere (carX, carY, carZ) toljuk
                 var deliveryCarModelMatrix = Matrix4X4.CreateRotationY((float)Math.PI) * Matrix4X4.CreateTranslation(carX, carY, carZ);
-                SetModelMatrix(deliveryCarModelMatrix);
-                DrawWithTexture(deliveryCar);
+                DrawWithTexture(deliveryCar, deliveryCarModelMatrix);
             }
         }
 
@@ -622,6 +648,7 @@ namespace GrafikaProjekt
             grass.Dispose();
             foreach (var building in buildings)
                 building.Dispose();
+            tree.Dispose();
             foreach (var carModel in carModels)
                 carModel.Dispose();
         }

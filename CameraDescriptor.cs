@@ -43,8 +43,8 @@ namespace GrafikaProjekt
             {
                 if (CameraMode == 0)
                 {
-                    // a kisbusz ele, az utra nez
-                    return CarPosition + new Vector3D<float>(0f, 1f, -5f);
+                    // a kisbusz ele nez, kicsit felfele, hogy tobb latszodjon az egbol
+                    return CarPosition + new Vector3D<float>(0f, 2f, -5f);
                 }
                 else
                 {

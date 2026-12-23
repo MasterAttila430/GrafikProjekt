@@ -16,6 +16,11 @@
     <None Remove="Resources\building-g.obj" />
     <None Remove="Resources\building-l.obj" />
     <None Remove="Resources\building-skyscraper-a.obj" />
+    <None Remove="Resources\building-a.obj" />
+    <None Remove="Resources\building-i.obj" />
+    <None Remove="Resources\building-skyscraper-c.obj" />
+    <None Remove="Resources\tree-large.obj" />
+    <None Remove="Resources\suburban-colormap.png" />
     <None Remove="Resources\sedan.obj" />
     <None Remove="Resources\taxi.obj" />
     <None Remove="Resources\suv.obj" />
@@ -32,6 +37,11 @@
     <EmbeddedResource Include="Resources\building-g.obj" />
     <EmbeddedResource Include="Resources\building-l.obj" />
     <EmbeddedResource Include="Resources\building-skyscraper-a.obj" />
+    <EmbeddedResource Include="Resources\building-a.obj" />
+    <EmbeddedResource Include="Resources\building-i.obj" />
+    <EmbeddedResource Include="Resources\building-skyscraper-c.obj" />
+    <EmbeddedResource Include="Resources\tree-large.obj" />
+    <EmbeddedResource Include="Resources\suburban-colormap.png" />
     <EmbeddedResource Include="Resources\sedan.obj" />
     <EmbeddedResource Include="Resources\taxi.obj" />
     <EmbeddedResource Include="Resources\suv.obj" />
