@@ -34,17 +34,19 @@ namespace GrafikaProjekt
         // egy sav szelessege
         private const float LaneWidth = 3f;
 
-        // az ut 1500 hosszu: egy kor (500) es meg amennyit elore latunk (1000)
+        // az ut 1500 hosszu: amennyit bejarunk (504) es meg amennyit elore latunk (1000)
         private const float RoadLength = 1500f;
 
-        // egy kor hossza: ennyit kell menni, utana elolrol kezdjuk
-        private const float RoundLength = 500f;
+        // ennyi ut utan a kisbusz visszaugrik az ut elejere, az autokkal egyutt
+        // 504 = 14 * 36, es a hazak (3 fele haz * 12) es a csikok (6) is ennyi utan
+        // ismetlodnek, ezert az ugras nem latszik
+        private const float RoadLoopLength = 504f;
 
         // a kisbusz helye elore: minel kisebb (negativabb), annal messzebb jutott
         private static float carZ = 0f;
 
-        // a kisbusz sebessege (egyseg / masodperc), fel/le nyillal valtozik
-        private static float carSpeed = 20f;
+        // a kisbusz sebessege (egyseg / masodperc): nem lehet valtoztatni, koronkent no
+        private static float carSpeed = 35f;
 
         // a kisbusz savja: -1 = bal, 0 = kozepso, 1 = jobb
         private static int carLane = 0;
@@ -68,7 +70,7 @@ namespace GrafikaProjekt
         // a szembejovo autok: mindig ugyanennyi van, az elhaladtak ujra elore kerulnek
         private static List<OncomingCar> oncomingCars = new List<OncomingCar>();
 
-        private const int OncomingCarCount = 12;
+        private const int OncomingCarCount = 14;
 
         // veletlenszamok a szembejovo autokhoz (modell, sav, tavolsag)
         private static Random random = new Random();
@@ -76,7 +78,28 @@ namespace GrafikaProjekt
         // a jatekos eletei, minden utkozes elvesz egyet
         private static int lives = 3;
 
-        // a kamera: harom nezet, a C gombbal valtunk kozottuk
+        // pontszam: +1 minden kikerult autoert, +10 minden kor vegen
+        private static int score = 0;
+
+        // hanyadik korben jarunk (1-3)
+        private static int round = 1;
+
+        // koronkent ennyi autot kell kikerulni: az 1. korben 15, a 2.-ban 20, a 3.-ban 30
+        private static int[] carsToPassPerRound = { 15, 20, 30 };
+
+        // a kisbusz sebessege koronkent: 35, 40, 50
+        private static float[] speedPerRound = { 35f, 40f, 50f };
+
+        // ebben a korben eddig kikerult autok
+        private static int passedCars = 0;
+
+        // igaz, ha elfogyott az elet (vesztettunk): ilyenkor all a jatek, R gombbal ujraindul
+        private static bool gameOver = false;
+
+        // igaz, ha mind a 3 kort teljesitettuk (nyertunk)
+        private static bool gameWon = false;
+
+        // a kamera: ket nezet, a C gombbal valtunk kozottuk
         private static CameraDescriptor cameraDescriptor;
 
         // az ablak, az OpenGL, a billentyuzet es az ImGui (a szeminariumbol)
@@ -110,7 +133,7 @@ namespace GrafikaProjekt
         static void Main(string[] args)
         {
             WindowOptions options = WindowOptions.Default;
-            options.Title = "Grafika projekt";
+            options.Title = "Sietos Futar";
             options.Size = new Silk.NET.Maths.Vector2D<int>(800, 800);
 
             glWindow = Window.Create(options);
@@ -138,6 +161,9 @@ namespace GrafikaProjekt
             }
 
             controller = new ImGuiController(Gl, glWindow, inputContext);
+
+            // ketszer nagyobb betuk az ImGui ablakokban
+            ImGui.GetIO().FontGlobalScale = 2f;
 
             skybox = GlObject.CreateSkyBox(Gl);
 
@@ -171,13 +197,8 @@ namespace GrafikaProjekt
             carModels[2] = ObjectResourceReader.CreateObjectFromResource(Gl, "suv.obj", carColor, "colormap.png");
             carModels[3] = ObjectResourceReader.CreateObjectFromResource(Gl, "tractor-police.obj", carColor, "colormap.png");
 
-            // a szembejovo autok letrehozasa, mindegyik a kisbusz ele kerul
-            for (int i = 0; i < OncomingCarCount; i++)
-            {
-                var car = new OncomingCar();
-                PlaceCarAhead(car);
-                oncomingCars.Add(car);
-            }
+            // a jatek inditasa: kezdoertekek es a szembejovo autok
+            StartGame();
 
             // hatterszin (a skybox ugyis eltakarja)
             Gl.ClearColor(System.Drawing.Color.White);
@@ -197,23 +218,41 @@ namespace GrafikaProjekt
             };
         }
 
+        // uj jatek: minden a kezdoertekre all, es letrehozzuk a szembejovo autokat
+        // (a jatek elejen, es Game Over utan az R gombra)
+        private static void StartGame()
+        {
+            score = 0;
+            lives = 3;
+            round = 1;
+            passedCars = 0;
+            gameOver = false;
+            gameWon = false;
+
+            carZ = 0f;
+            carX = 0f;
+            carY = 0f;
+            carLane = 0;
+            carSpeed = speedPerRound[0];
+            carVerticalSpeed = 0f;
+
+            // a szembejovo autok letrehozasa, mindegyik a kisbusz ele kerul
+            oncomingCars.Clear();
+            for (int i = 0; i < OncomingCarCount; i++)
+            {
+                var car = new OncomingCar();
+                PlaceCarAhead(car);
+                oncomingCars.Add(car);
+            }
+        }
+
         private static void Kp_KeyDown(IKeyboard keyboard, Key key, int arg3)
         {
             switch (key)
             {
-                // C: kamera valtas (mogotte, vezeto szemevel, oldalrol)
+                // C: kamera valtas (mogotte vagy a vezeto szemevel)
                 case Key.C:
                     cameraDescriptor.SwitchCamera();
-                    break;
-                // fel nyil: gyorsitas, de legfeljebb 40
-                case Key.Up:
-                    if (carSpeed < 40f)
-                        carSpeed += 5f;
-                    break;
-                // le nyil: lassitas, de legalabb 10
-                case Key.Down:
-                    if (carSpeed > 10f)
-                        carSpeed -= 5f;
                     break;
                 // bal nyil: egy savval balra, ha meg nem a bal szelso savban van
                 case Key.Left:
@@ -230,12 +269,21 @@ namespace GrafikaProjekt
                     if (carY == 0f)
                         carVerticalSpeed = JumpSpeed;
                     break;
+                // R: uj jatek, de csak ha vege volt (vesztettunk vagy nyertunk)
+                case Key.R:
+                    if (gameOver || gameWon)
+                        StartGame();
+                    break;
             }
         }
 
         private static void GlWindow_Update(double deltaTime)
         {
             controller.Update((float)deltaTime);
+
+            // ha vege a jateknak (vesztettunk vagy nyertunk), minden all, amig R-t nem nyomunk
+            if (gameOver || gameWon)
+                return;
 
             // a kisbusz mozgatasa: elore, savvaltas, ugras
             MoveDeliveryCar((float)deltaTime);
@@ -246,17 +294,24 @@ namespace GrafikaProjekt
             // utkozes a szembejovo autokkal
             CheckCollisions();
 
-            // ha a kisbusz elerte a kor veget, elolrol kezdi
-            if (carZ < -RoundLength)
+            // ha kikerultuk az ebben a korben szukseges autokat, vege a kornek
+            CheckRoundEnd();
+
+            // ha a kisbusz az ut vegere ert, pontosan 504-gyel visszaugrik az elejere,
+            // az autok is vele ugranak, igy ugyanolyan messze maradnak tolunk
+            if (carZ < -RoadLoopLength)
             {
-                carZ = 0f;
-                // az autok is vele ugranak, igy ugyanolyan messze maradnak tolunk
+                carZ += RoadLoopLength;
                 foreach (var car in oncomingCars)
-                    car.Z += RoundLength;
+                    car.Z += RoadLoopLength;
             }
 
-            // a kamera koveti a kisbuszt (az ugrast nem, hogy latszodjon)
-            cameraDescriptor.CarPosition = new Vector3D<float>(carX, 0f, carZ);
+            // a kamera koveti a kisbuszt; az ugrast csak a vezeto szemevel nezetben (1) koveti,
+            // a mogotte nezetben nem, hogy kivulrol latszodjon, ahogy a kisbusz felugrik
+            float cameraY = 0f;
+            if (cameraDescriptor.CameraMode == 1)
+                cameraY = carY;
+            cameraDescriptor.CarPosition = new Vector3D<float>(carX, cameraY, carZ);
         }
 
         private static void MoveDeliveryCar(float deltaTime)
@@ -290,9 +345,13 @@ namespace GrafikaProjekt
                 // felenk jon (+z fele)
                 car.Z += car.Speed * deltaTime;
 
-                // ha mar elhaladt mogottunk, ujra elore kerul
+                // ha mar elhaladt mogottunk, kikerultuk: +1 pont, es ujra elore kerul
                 if (car.Z > carZ + 20f)
+                {
+                    score++;
+                    passedCars++;
                     PlaceCarAhead(car);
+                }
             }
         }
 
@@ -305,9 +364,10 @@ namespace GrafikaProjekt
 
             // minden savnak sajat sebessege van (10, 14, 18), igy egy savban
             // egyik auto sem eri utol a masikat, nem csusznak egymasba
-            car.Speed = 14f + car.Lane * 4f;
+            // minden uj korben 4-gyel gyorsabbak
+            car.Speed = 14f + car.Lane * 4f + (round - 1) * 4f;
 
-            // a legtavolabbi auto moge kerul, 12-36 egyseggel, igy nem lesz egymason ket auto
+            // a legtavolabbi auto moge kerul, 10-29 egyseggel, igy nem lesz egymason ket auto
             // (de legalabb 200 egyseggel elottunk, hogy messze tunjon fel)
             float farthestZ = carZ - 200f;
             foreach (var other in oncomingCars)
@@ -315,7 +375,32 @@ namespace GrafikaProjekt
                 if (other.Z < farthestZ)
                     farthestZ = other.Z;
             }
-            car.Z = farthestZ - 12f - random.Next(0, 25);
+            car.Z = farthestZ - 10f - random.Next(0, 20);
+        }
+
+        private static void CheckRoundEnd()
+        {
+            if (passedCars >= carsToPassPerRound[round - 1])
+            {
+                // kor vege: +10 pont
+                score += 10;
+
+                if (round == 3)
+                {
+                    // a 3. kor utan nyertunk
+                    gameWon = true;
+                }
+                else
+                {
+                    // kovetkezo kor: ujra 0-rol szamoljuk a kikerult autokat,
+                    // a kisbusz az uj kor sebessegevel megy, a szembejovo autok 4-gyel gyorsabbak
+                    round++;
+                    passedCars = 0;
+                    carSpeed = speedPerRound[round - 1];
+                    foreach (var car in oncomingCars)
+                        car.Speed += 4f;
+                }
+            }
         }
 
         private static void CheckCollisions()
@@ -333,6 +418,13 @@ namespace GrafikaProjekt
                     lives--;
                     // az eltalalt auto eltunik: ujra elore kerul
                     PlaceCarAhead(car);
+
+                    // ha elfogyott az elet, vege a jateknak
+                    if (lives == 0)
+                        gameOver = true;
+
+                    // egy kepkockaban csak egy utkozes szamit
+                    break;
                 }
             }
         }
@@ -371,15 +463,34 @@ namespace GrafikaProjekt
             // az egbolt
             DrawSkybox();
 
-            // az ImGui ablak: az iranyitas es a sebesseg
+            // felul kozepen, nagy betukkel: kor, kikerult autok, elet, pont, sebesseg
+            ImGui.SetNextWindowPos(new Vector2(glWindow.Size.X / 2, 10), ImGuiCond.Always, new Vector2(0.5f, 0f));
+            ImGui.Begin("Allapot", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoMove);
+            ImGui.SetWindowFontScale(1.5f);
+            ImGui.Text("Kor: " + round + " / 3      Kikerult autok: " + passedCars + " / " + carsToPassPerRound[round - 1]);
+            ImGui.Text("Elet: " + lives + "      Pont: " + score + "      Sebesseg: " + carSpeed);
+            ImGui.End();
+
+            // bal oldalt, kisebb ablakban az iranyitas
             ImGui.Begin("Iranyitas", ImGuiWindowFlags.AlwaysAutoResize);
-            ImGui.Text("C: kamera valtas");
-            ImGui.Text("Fel/Le nyil: gyorsitas, lassitas");
             ImGui.Text("Bal/Jobb nyil: savvaltas");
             ImGui.Text("Space: ugras");
-            ImGui.Text("Sebesseg: " + carSpeed);
-            ImGui.Text("Elet: " + lives);
+            ImGui.Text("C: kamera valtas");
             ImGui.End();
+
+            // a jatek vegen egy ablak a kepernyo kozepen: nyertunk vagy vesztettunk
+            if (gameOver || gameWon)
+            {
+                ImGui.SetNextWindowPos(new Vector2(glWindow.Size.X / 2, glWindow.Size.Y / 2), ImGuiCond.Always, new Vector2(0.5f, 0.5f));
+                ImGui.Begin("Jatek vege", ImGuiWindowFlags.AlwaysAutoResize);
+                if (gameWon)
+                    ImGui.Text("Gyoztel! Mind a 3 kor megvan.");
+                else
+                    ImGui.Text("Elfogyott az eleted, vege a jateknak!");
+                ImGui.Text("Pontszam: " + score);
+                ImGui.Text("R: uj jatek");
+                ImGui.End();
+            }
 
             controller.Render();
         }

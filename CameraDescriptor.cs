@@ -4,17 +4,17 @@ namespace GrafikaProjekt
 {
     internal class CameraDescriptor
     {
-        // a harom kamera: 0 = a kisbusz mogott, 1 = a vezeto szemevel, 2 = oldalrol
+        // a ket kamera: 0 = a kisbusz mogott, 1 = a vezeto szemevel
         public int CameraMode { get; private set; } = 0;
 
         // a kisbusz helye, a kamera ehhez kepest all
         public Vector3D<float> CarPosition { get; set; } = Vector3D<float>.Zero;
 
-        // C gomb: a kovetkezo kamera, a harmadik utan ujra az elso
+        // C gomb: a masik kamera (0 -> 1 -> 0 ...)
         public void SwitchCamera()
         {
             CameraMode = CameraMode + 1;
-            if (CameraMode > 2)
+            if (CameraMode > 1)
                 CameraMode = 0;
         }
 
@@ -28,15 +28,10 @@ namespace GrafikaProjekt
                     // mogotte: 7 egyseggel hatrebb es 3-mal feljebb
                     return CarPosition + new Vector3D<float>(0f, 3f, 7f);
                 }
-                else if (CameraMode == 1)
+                else
                 {
                     // a vezeto szemevel: a kisbusz elejen, fejmagassagban
                     return CarPosition + new Vector3D<float>(0f, 1.3f, -1.0f);
-                }
-                else
-                {
-                    // oldalrol: az ut jobb oldalan, kicsit feljebb
-                    return CarPosition + new Vector3D<float>(10f, 3f, 0f);
                 }
             }
         }
@@ -51,15 +46,10 @@ namespace GrafikaProjekt
                     // a kisbusz ele, az utra nez
                     return CarPosition + new Vector3D<float>(0f, 1f, -5f);
                 }
-                else if (CameraMode == 1)
+                else
                 {
                     // egyenesen elore nez
                     return CarPosition + new Vector3D<float>(0f, 1.3f, -10f);
-                }
-                else
-                {
-                    // a kisbuszra nez
-                    return CarPosition + new Vector3D<float>(0f, 1f, 0f);
                 }
             }
         }
