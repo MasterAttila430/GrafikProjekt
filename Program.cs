@@ -25,6 +25,9 @@ namespace GrafikaProjekt
         // a hazak az ut ket oldalan: 3 fele epulet a Kenney City Kit-bol
         private static GlObject[] buildings;
 
+        // a szembejovo autok modelljei: sedan, taxi, suv, rendor traktor
+        private static GlObject[] carModels;
+
         // az egbolt: egy kocka, belulrol a skybox kepevel
         private static GlObject skybox;
 
@@ -61,6 +64,14 @@ namespace GrafikaProjekt
         private const float JumpSpeed = 12f;
 
         private const float Gravity = 30f;
+
+        // a szembejovo autok: mindig ugyanennyi van, az elhaladtak ujra elore kerulnek
+        private static List<OncomingCar> oncomingCars = new List<OncomingCar>();
+
+        private const int OncomingCarCount = 12;
+
+        // veletlenszamok a szembejovo autokhoz (modell, sav, tavolsag)
+        private static Random random = new Random();
 
         // a kamera: harom nezet, a C gombbal valtunk kozottuk
         private static CameraDescriptor cameraDescriptor;
@@ -149,6 +160,22 @@ namespace GrafikaProjekt
             buildings[1] = ObjectResourceReader.CreateObjectFromResource(Gl, "building-l.obj", buildingColor, "city-colormap.png");
             buildings[2] = ObjectResourceReader.CreateObjectFromResource(Gl, "building-skyscraper-a.obj", buildingColor, "city-colormap.png");
 
+            // a szembejovo autok modelljei, ugyanazzal a texturaval, mint a kisbusz
+            float[] carColor = [0.8f, 0.8f, 0.8f, 1.0f];
+            carModels = new GlObject[4];
+            carModels[0] = ObjectResourceReader.CreateObjectFromResource(Gl, "sedan.obj", carColor, "colormap.png");
+            carModels[1] = ObjectResourceReader.CreateObjectFromResource(Gl, "taxi.obj", carColor, "colormap.png");
+            carModels[2] = ObjectResourceReader.CreateObjectFromResource(Gl, "suv.obj", carColor, "colormap.png");
+            carModels[3] = ObjectResourceReader.CreateObjectFromResource(Gl, "tractor-police.obj", carColor, "colormap.png");
+
+            // a szembejovo autok letrehozasa, mindegyik a kisbusz ele kerul
+            for (int i = 0; i < OncomingCarCount; i++)
+            {
+                var car = new OncomingCar();
+                PlaceCarAhead(car);
+                oncomingCars.Add(car);
+            }
+
             // hatterszin (a skybox ugyis eltakarja)
             Gl.ClearColor(System.Drawing.Color.White);
 
@@ -210,6 +237,18 @@ namespace GrafikaProjekt
             // a kisbusz mozgatasa: elore, savvaltas, ugras
             MoveDeliveryCar((float)deltaTime);
 
+            // a szembejovo autok mozgatasa
+            MoveOncomingCars((float)deltaTime);
+
+            // ha a kisbusz elerte a kor veget, elolrol kezdi
+            if (carZ < -RoundLength)
+            {
+                carZ = 0f;
+                // az autok is vele ugranak, igy ugyanolyan messze maradnak tolunk
+                foreach (var car in oncomingCars)
+                    car.Z += RoundLength;
+            }
+
             // a kamera koveti a kisbuszt (az ugrast nem, hogy latszodjon)
             cameraDescriptor.CarPosition = new Vector3D<float>(carX, 0f, carZ);
         }
@@ -218,10 +257,6 @@ namespace GrafikaProjekt
         {
             // a kisbusz halad elore (-z fele): megtett ut = sebesseg * eltelt ido
             carZ -= carSpeed * deltaTime;
-
-            // ha elerte a kor veget, elolrol kezdi
-            if (carZ < -RoundLength)
-                carZ = 0f;
 
             // savvaltas: az x lassan atcsuszik a cel sav kozepere
             float targetX = carLane * LaneWidth;
@@ -240,6 +275,41 @@ namespace GrafikaProjekt
                 carY = 0f;
                 carVerticalSpeed = 0f;
             }
+        }
+
+        private static void MoveOncomingCars(float deltaTime)
+        {
+            foreach (var car in oncomingCars)
+            {
+                // felenk jon (+z fele)
+                car.Z += car.Speed * deltaTime;
+
+                // ha mar elhaladt mogottunk, ujra elore kerul
+                if (car.Z > carZ + 20f)
+                    PlaceCarAhead(car);
+            }
+        }
+
+        // az autot elore rakja: veletlen modell es sav, a sebesseget a sav adja meg
+        private static void PlaceCarAhead(OncomingCar car)
+        {
+            // random.Next(a, b): egesz szam a-tol b-1-ig
+            car.ModelIndex = random.Next(0, 4);
+            car.Lane = random.Next(-1, 2);
+
+            // minden savnak sajat sebessege van (10, 14, 18), igy egy savban
+            // egyik auto sem eri utol a masikat, nem csusznak egymasba
+            car.Speed = 14f + car.Lane * 4f;
+
+            // a legtavolabbi auto moge kerul, 12-36 egyseggel, igy nem lesz egymason ket auto
+            // (de legalabb 200 egyseggel elottunk, hogy messze tunjon fel)
+            float farthestZ = carZ - 200f;
+            foreach (var other in oncomingCars)
+            {
+                if (other.Z < farthestZ)
+                    farthestZ = other.Z;
+            }
+            car.Z = farthestZ - 12f - random.Next(0, 25);
         }
 
         private static unsafe void GlWindow_Render(double deltaTime)
@@ -266,6 +336,9 @@ namespace GrafikaProjekt
 
             // a hazak az ut ket oldalan
             DrawBuildings();
+
+            // a szembejovo autok
+            DrawOncomingCars();
 
             // a jatekos kisbusza
             DrawDeliveryCar();
@@ -361,6 +434,17 @@ namespace GrafikaProjekt
             }
         }
 
+        private static unsafe void DrawOncomingCars()
+        {
+            foreach (var car in oncomingCars)
+            {
+                // a modell eleje a +z fele nez, az pont felenk, ezert nem kell forgatni
+                var carModelMatrix = Matrix4X4.CreateTranslation(car.Lane * LaneWidth, 0f, car.Z);
+                SetModelMatrix(carModelMatrix);
+                DrawWithTexture(carModels[car.ModelIndex]);
+            }
+        }
+
         private static unsafe void DrawDeliveryCar()
         {
             // a vezeto szemevel nezetben (1) nem rajzoljuk, mert a kamera benne van
@@ -401,6 +485,8 @@ namespace GrafikaProjekt
             grass.Dispose();
             foreach (var building in buildings)
                 building.Dispose();
+            foreach (var carModel in carModels)
+                carModel.Dispose();
         }
 
         // a ket shader beolvasasa, leforditasa es osszekapcsolasa egy programma (a szeminariumbol)

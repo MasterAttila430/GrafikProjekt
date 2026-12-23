@@ -16,6 +16,10 @@
     <None Remove="Resources\building-g.obj" />
     <None Remove="Resources\building-l.obj" />
     <None Remove="Resources\building-skyscraper-a.obj" />
+    <None Remove="Resources\sedan.obj" />
+    <None Remove="Resources\taxi.obj" />
+    <None Remove="Resources\suv.obj" />
+    <None Remove="Resources\tractor-police.obj" />
     <None Remove="Shaders\FragmentShader.frag" />
     <None Remove="Shaders\VertexShader.vert" />
   </ItemGroup>
@@ -28,6 +32,10 @@
     <EmbeddedResource Include="Resources\building-g.obj" />
     <EmbeddedResource Include="Resources\building-l.obj" />
     <EmbeddedResource Include="Resources\building-skyscraper-a.obj" />
+    <EmbeddedResource Include="Resources\sedan.obj" />
+    <EmbeddedResource Include="Resources\taxi.obj" />
+    <EmbeddedResource Include="Resources\suv.obj" />
+    <EmbeddedResource Include="Resources\tractor-police.obj" />
     <EmbeddedResource Include="Shaders\FragmentShader.frag" />
     <EmbeddedResource Include="Shaders\VertexShader.vert" />
   </ItemGroup>
