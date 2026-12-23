@@ -536,8 +536,8 @@ namespace GrafikaProjekt
             // az ut: a kockat 3 sav szelesre, laposra es hosszura nyujtjuk
             // a teteje y = 0-nal van, ott allnak az autok
             var roadScale = Matrix4X4.CreateScale(3 * LaneWidth, 0.1f, RoadLength);
-            // nagy resze elottunk van (-z fele), 50 egyseg a kamera mogott,
-            // hogy oldalnezetben se lassuk a veget
+            // nagy resze elottunk van (-z fele), es 50 egyseg a kisbusz mogott is,
+            // hogy a kamera alatt is legyen ut
             var roadTranslation = Matrix4X4.CreateTranslation(0f, -0.05f, -RoadLength / 2 + 50f);
             SetModelMatrix(roadScale * roadTranslation);
             road.Draw();
@@ -545,9 +545,9 @@ namespace GrafikaProjekt
             // szaggatott csikok a savok kozott: 2 egyseg csik, utana 4 egyseg hely
             for (float z = 50f; z > -RoadLength + 50f; z -= 6f)
             {
-                // csak a kisbusz kozeleben rajzoljuk ki (elotte 300 egysegig),
+                // csak a kisbusz kozeleben rajzoljuk ki (elotte 200 egysegig),
                 // a tavoli csikok ugysem latszanak, igy kevesebbet kell rajzolni
-                if (z < carZ + 30f && z > carZ - 300f)
+                if (z < carZ + 30f && z > carZ - 200f)
                 {
                     // bal csik: a bal es a kozepso sav kozott
                     var leftLine = Matrix4X4.CreateScale(0.15f, 0.02f, 2f) * Matrix4X4.CreateTranslation(-LaneWidth / 2, 0.01f, z);
@@ -570,13 +570,13 @@ namespace GrafikaProjekt
             var leftRotation = Matrix4X4.CreateRotationY(-(float)Math.PI / 2);
             var rightRotation = Matrix4X4.CreateRotationY((float)Math.PI / 2);
 
-            // 12 egysegenkent egy-egy haz mindket oldalon, az ut teljes hosszan
+            // 12 egysegenkent egy-egy haz mindket oldalon
             int i = 0;
             for (float z = 50f; z > -RoadLength + 50f; z -= 12f)
             {
-                // csak a kisbusz kozeleben rajzolunk (mogotte 30, elotte 800 egysegig),
+                // csak a kisbusz kozeleben levo hazakat rajzoljuk ki (mogotte 30, elotte 500 egysegig),
                 // a tobbi ugysem latszik, igy sokkal kevesebbet kell rajzolni
-                if (z < carZ + 30f && z > carZ - 800f)
+                if (z < carZ + 30f && z > carZ - 500f)
                 {
                     // bal oldali haz, a 6 fele haz sorban valtakozik
                     var leftBuilding = buildingScale * leftRotation * Matrix4X4.CreateTranslation(-18f, 0f, z);
@@ -585,7 +585,11 @@ namespace GrafikaProjekt
                     // jobb oldali haz, harommal elcsusztatva, hogy ne ugyanaz alljon szemben
                     var rightBuilding = buildingScale * rightRotation * Matrix4X4.CreateTranslation(18f, 0f, z);
                     DrawWithTexture(buildings[(i + 3) % 6], rightBuilding);
+                }
 
+                // a fak kisebbek, ezert eleg 300 egysegig kirajzolni oket
+                if (z < carZ + 30f && z > carZ - 300f)
+                {
                     // egy-egy fa mindket oldalon az ut es a hazak kozott, ket haz kozott feluton
                     var leftTree = Matrix4X4.CreateScale(6f, 6f, 6f) * Matrix4X4.CreateTranslation(-9f, 0f, z - 6f);
                     DrawWithTexture(tree, leftTree);
