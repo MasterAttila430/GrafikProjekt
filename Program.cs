@@ -73,6 +73,9 @@ namespace GrafikaProjekt
         // veletlenszamok a szembejovo autokhoz (modell, sav, tavolsag)
         private static Random random = new Random();
 
+        // a jatekos eletei, minden utkozes elvesz egyet
+        private static int lives = 3;
+
         // a kamera: harom nezet, a C gombbal valtunk kozottuk
         private static CameraDescriptor cameraDescriptor;
 
@@ -240,6 +243,9 @@ namespace GrafikaProjekt
             // a szembejovo autok mozgatasa
             MoveOncomingCars((float)deltaTime);
 
+            // utkozes a szembejovo autokkal
+            CheckCollisions();
+
             // ha a kisbusz elerte a kor veget, elolrol kezdi
             if (carZ < -RoundLength)
             {
@@ -312,6 +318,25 @@ namespace GrafikaProjekt
             car.Z = farthestZ - 12f - random.Next(0, 25);
         }
 
+        private static void CheckCollisions()
+        {
+            foreach (var car in oncomingCars)
+            {
+                // milyen messze van az auto oldalra (x) es elore (z)
+                float distanceX = Math.Abs(carX - car.Lane * LaneWidth);
+                float distanceZ = Math.Abs(carZ - car.Z);
+
+                // osszeernek, ha oldalra 1.5-nel (ket fel szelesseg) es elore 3-nal (ket fel hossz)
+                // kozelebb vannak, es a kisbusz nem ugrott at az auto felett (az auto kb. 1.5 magas)
+                if (distanceX < 1.5f && distanceZ < 3f && carY < 1.5f)
+                {
+                    lives--;
+                    // az eltalalt auto eltunik: ujra elore kerul
+                    PlaceCarAhead(car);
+                }
+            }
+        }
+
         private static unsafe void GlWindow_Render(double deltaTime)
         {
             Gl.Clear(ClearBufferMask.ColorBufferBit);
@@ -353,6 +378,7 @@ namespace GrafikaProjekt
             ImGui.Text("Bal/Jobb nyil: savvaltas");
             ImGui.Text("Space: ugras");
             ImGui.Text("Sebesseg: " + carSpeed);
+            ImGui.Text("Elet: " + lives);
             ImGui.End();
 
             controller.Render();
